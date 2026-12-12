@@ -71,5 +71,5 @@ yarn-error.log
 # Netlify
 .netlify
 
-#
+# Eleventy
 _site
