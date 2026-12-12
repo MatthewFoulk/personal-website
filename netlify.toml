@@ -1,14 +1,6 @@
 [build]
-  publish = "public"
-  command = "npm run build"
-  
-[build.environment]
-  NODE_VERSION = "14.15.0"
-  
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Frame-Options = "SAMEORIGIN"
+  command = "npx @11ty/eleventy"
+  publish = "_site"
 
-[[plugins]]
-  package = "@netlify/plugin-gatsby"
+[build.environment]
+  NODE_VERSION = "24"
