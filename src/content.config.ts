@@ -10,6 +10,8 @@ const books = defineCollection({
 	// If a file is missing a required field or has a typo, the build fails with a clear error.
 	schema: z.object({
 		title: z.string(),
+		series: z.string().optional(),
+		seriesNumber: z.number().optional(),
 		author: z.string(),
 		started: z.coerce.date().optional(),
 		finished: z.coerce.date().optional(),

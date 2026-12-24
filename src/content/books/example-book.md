@@ -1,6 +1,8 @@
 ---
 title: Example Book
 author: Example Author
+series: Example Series
+seriesNumber: 2
 started: 2026-01-01
 finished: 2026-01-15
 rating: 4
