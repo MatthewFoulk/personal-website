@@ -21,7 +21,7 @@ function toBook(row){
     return {
         title: row.Title,
         author: row.Author,
-        isbn: cleanIsbn(row.ISBN13 || row.ISBN),
+        isbn: cleanIsbn(row.ISBN13) || cleanIsbn(row.ISBN),
         rating: cleanRating(row['My Rating']),
         finished: cleanDate(row['Date Read']),
         review: row["My Review"]
