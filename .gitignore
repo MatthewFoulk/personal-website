@@ -20,5 +20,8 @@ pnpm-debug.log*
 # macOS-specific files
 .DS_Store
 
+# personal learning notes (private for now)
+NOTES.md
+
 # jetbrains setting folder
 .idea/
