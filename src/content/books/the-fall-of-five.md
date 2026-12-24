@@ -1,0 +1,10 @@
+---
+title: "The Fall of Five"
+author: "Pittacus Lore"
+series: "Lorien Legacies"
+seriesNumber: 4
+isbn: "9780061974618"
+pages: 416
+published: 2013
+goodreadsId: 15861491
+---
