@@ -1,0 +1,50 @@
+---
+import { getCollection, render } from 'astro:content';
+
+// This one file makes a page for EVERY book.
+// getStaticPaths tells Astro which URLs to build: one per book, using the file name as the id.
+// e.g. src/content/books/example-book.md -> /shelves/books/example-book
+export async function getStaticPaths() {
+	const books = await getCollection('books');
+	return books.map((book) => ({
+		params: { id: book.id },
+		props: { book },
+	}));
+}
+
+const { book } = Astro.props;
+// render() turns the Markdown body (everything below the frontmatter) into HTML.
+const { Content } = await render(book);
+
+const formatDate = (date?: Date) => date?.toLocaleDateString('en-US', { timeZone: 'UTC' });
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta name="viewport" content="width=device-width" />
+		<title>{book.data.title}</title>
+	</head>
+	<body>
+		<p><a href="/shelves#books">← Back to shelves</a></p>
+
+		<h1>{book.data.title}</h1>
+		<p>by {book.data.author}</p>
+
+		<ul>
+			{book.data.started && <li>Started: {formatDate(book.data.started)}</li>}
+			{book.data.finished && <li>Finished: {formatDate(book.data.finished)}</li>}
+			{book.data.rating && <li>Rating: {book.data.rating}/5</li>}
+		</ul>
+
+		<Content />
+		{book.data.quotes && 
+			<section>
+				<h2>Quotes</h2>
+				{book.data.quotes.map((quote) => <blockquote>{quote}</blockquote>)}
+			</section>
+		}
+	</body>
+</html>

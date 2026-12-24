@@ -1,0 +1,50 @@
+---
+import { getCollection } from 'astro:content';
+
+// Load every book file, then sort: most recently finished first.
+// Books with no finish date (still reading) go to the end.
+const books = (await getCollection('books')).sort(
+	(a, b) => (b.data.finished?.getTime() ?? 0) - (a.data.finished?.getTime() ?? 0),
+);
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Shelves</title>
+	</head>
+	<body>
+		<h1>Shelves</h1>
+
+		<!-- Plain "tabs": links that jump to each section of this page. -->
+		<nav>
+			<a href="#books">Books</a>
+			<a href="#movies">Movies</a>
+			<a href="#games">Games</a>
+		</nav>
+
+		<section id="books">
+			<h2>Books</h2>
+			<ul>
+				{books.map((book) => (
+					<li>
+						<a href={`/shelves/books/${book.id}`}>{book.data.title}</a> by {book.data.author}
+					</li>
+				))}
+			</ul>
+		</section>
+
+		<section id="movies">
+			<h2>Movies</h2>
+			<p>Coming soon.</p>
+		</section>
+
+		<section id="games">
+			<h2>Games</h2>
+			<p>Coming soon.</p>
+		</section>
+	</body>
+</html>
