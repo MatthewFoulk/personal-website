@@ -17,6 +17,9 @@ const books = defineCollection({
 		finished: z.coerce.date().optional(),
 		rating: z.number().min(1).max(5).optional(),
 		quotes: z.array(z.string()).optional(),
+		pages: z.number().int().optional(),
+		published: z.number().int().optional(), // original publication year
+		goodreadsId: z.number().int().optional(), // only on imported books; used to match files to the Goodreads export
 	}),
 });
 
