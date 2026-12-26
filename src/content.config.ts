@@ -20,6 +20,8 @@ const books = defineCollection({
 		pages: z.number().int().optional(),
 		published: z.number().int().optional(), // original publication year
 		goodreadsId: z.number().int().optional(), // only on imported books; used to match files to the Goodreads export
+		summary: z.string().optional(),
+		summarySource: z.string().optional()
 	}),
 });
 

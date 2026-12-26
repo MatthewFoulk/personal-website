@@ -102,8 +102,14 @@ function readFrontmatter(fileText) {
 function cleanDescription(raw) {
     return raw
         .replace(/\r/g, '')                          // Windows line breaks -> plain \n
-        .replace(/----------[\s\S]*/, '')            // drop the trailing "Also contained in" section
+        .replace(/^-{3,}\s*$[\s\S]*/m, '')           // drop everything from a "---" divider line on ("Also contained in", "See also")
+        .replace(/^\s*\[\d+\]: .*$/gm, '')           // drop "[1]: https://..." footnote lines (sometimes indented)
+        .replace(/\(?\[source\](\[\d+\]|\([^)]*\))\)?/gi, '') // drop "([source][1])" / "([source](url))" credits
+        .replace(/\\\[\d+\\\]/g, '')                 // drop Wikipedia-style citations like \[3\]
+        .replace(/\[([^\]]*)\]\[\d+\]/g, '$1')       // [text][1] -> text
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')     // [text](url) -> text
+        .replace(/\*+([^*\n]+)\*+/g, '$1')           // ***bold/italic*** -> plain
+        .replace(/\n{3,}/g, '\n\n')                  // at most one blank line between paragraphs
         .trim();
 }
 

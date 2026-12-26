@@ -40,6 +40,15 @@ const formatDate = (date?: Date) => date?.toLocaleDateString('en-US', { timeZone
 			{book.data.rating && <li>Rating: {book.data.rating}/5</li>}
 		</ul>
 
+		{book.data.summary &&
+			<section>
+				<h2>Summary</h2>
+				{/* Split on blank lines so each paragraph gets its own <p> */}
+				{book.data.summary.split(/\n\s*\n/).map((paragraph) => <p>{paragraph}</p>)}
+				{book.data.summarySource && <p><small>Source: {book.data.summarySource}</small></p>}
+			</section>
+		}
+
 		<Content />
 		{book.data.quotes && 
 			<section>
