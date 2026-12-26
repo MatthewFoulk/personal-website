@@ -7,4 +7,6 @@ isbn: "9780345453747"
 pages: 815
 published: 1996
 goodreadsId: 13
+summary: "This is the collection of all five of the books in Douglas Adams' famous galaxy exploring trilogy.  It follows Arthur Dent and his friends as they travel around the Milky Way meeting strange new cultures and having many entertaining adventures in the search for the meaning of life."
+summarySource: "Open Library"
 ---
