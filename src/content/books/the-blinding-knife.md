@@ -9,4 +9,6 @@ finished: 2024-03-20
 pages: 671
 published: 2012
 goodreadsId: 12499290
+summary: "Gavin Guile thought he had five years left--now he has less than one. With fifty thousand refugees, a bastard son, and an ex-fiancée who may have learned his darkest secret, Gavin has problems on every side. All magic in the world is running wild and threatens to destroy the Seven Satrapies. Worst of all, the old gods are being reborn, and their army of color wights is unstoppable. The only salvation may be the brother whose freedom and life Gavin stole sixteen years ago."
+summarySource: "Open Library"
 ---

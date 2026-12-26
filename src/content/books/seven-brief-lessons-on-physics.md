@@ -6,4 +6,6 @@ rating: 4
 pages: 81
 published: 2014
 goodreadsId: 25734172
+summary: "An introduction to modern physics by a founder of the loop quantum gravity theory shares seven succinct lessons on topics ranging from general relativity and quantum mechanics to elementary particles and black holes."
+summarySource: "Open Library"
 ---
