@@ -1,8 +1,11 @@
 ---
-// The bookshelf: every book I've read on a 3D shelf, with a toggle to a plain grid of covers ("list view").
+// The Books tab: stats about my reading at the top, then every book on a 3D shelf (or, with the toggle,
+// a plain grid of covers: "list view").
 // The page builds the book list at build time (like every other page), hands it to the browser as JSON,
 // and src/scripts/bookshelf3d.ts turns it into a Three.js scene.
 import { getCollection } from 'astro:content';
+import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
+import * as stats from '../../../lib/stats';
 import { spineStyle } from '../../../lib/spines';
 import type { ShelfBook } from '../../../scripts/bookshelf3d';
 
@@ -46,268 +49,108 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 	review: book.body?.replace(/^##\s*Review\s*/m, '').trim() || undefined,
 	quotes: book.data.quotes,
 }));
+
+// --- The stats at the top of the page (see src/lib/stats.ts).
+const allBooks = await getCollection('books');
+const total = stats.totalBooks(allBooks);
+const average = stats.averageRating(allBooks);
+const readInYear = stats.readInYear(allBooks);
+const ratingsBreakdown = stats.ratingBreakdown(allBooks);
+const topAuthors = stats.topAuthors(allBooks);
+const mostRecent = stats.mostRecent(allBooks);
+const thisYear = new Date().getFullYear();
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>Bookshelf</title>
-		<!-- is:global: Astro normally scopes a page's styles to the elements written in this file. The book
-		     details are created later by the script, so these styles must apply page-wide to reach them. -->
-		<style is:global>
-			body {
-				margin: 0;
-				background: #1a110b;
-				color: #f4efe4;
-				font-family: Georgia, 'Times New Roman', serif;
-			}
-			/* The 3D scene fills the window and stays put; the page scrolls "through" it. */
-			#scene {
-				position: fixed;
-				inset: 0;
-				width: 100vw;
-				height: 100vh;
-				display: block;
-			}
-			/* An empty, tall element that gives the page its scroll height (set by the script).
-			   pointer-events: none lets the mouse reach the 3D scene underneath. */
-			#spacer {
-				position: relative;
-				pointer-events: none;
-			}
-			.overlay {
-				position: fixed;
-				top: 1rem;
-				left: 1.5rem;
-				z-index: 1;
-			}
-			.overlay {
-				display: flex;
-				gap: 0.5rem;
-				margin: 0;
-			}
-			.overlay a,
-			.overlay button {
-				color: inherit;
-				background: rgb(26 17 11 / 0.7);
-				padding: 0.3rem 0.6rem;
-				border-radius: 4px;
-				border: none;
-				font: inherit;
-				cursor: pointer;
-			}
-			/* The details laid over an open book's two pages. The script sets its position and size every
-			   frame to match the 3D spread, and its font size so the text scales with the book. */
-			#book-panel {
-				position: fixed;
-				touch-action: none; /* swipes on the pages turn them (handled by the script), not scroll or zoom */
-				z-index: 2;
-				display: grid;
-				grid-template-columns: 1fr 1fr;
-				color: #2b2118;
-				pointer-events: auto;
-			}
-			#book-panel[hidden] {
-				display: none;
-			}
-			/* One page of the open book. Its padding is in em (not %), because the invisible measuring page
-			   (below) must have exactly the same padding, and % would be measured against a different box. */
-			.page {
-				position: relative;
-				box-sizing: border-box;
-				padding: 2.8em 2.8em 2.6em;
-				overflow: hidden; /* text never scrolls: it's split into pages instead */
-				line-height: 1.45;
-			}
-			/* A soft shadow toward the spine on each page, so the flat pages look like they curve into the binding. */
-			.page-left {
-				background: linear-gradient(to right, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
-			}
-			.page-right {
-				background: linear-gradient(to left, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
-			}
-			/* The invisible copy of a page, used to measure how much text fits. */
-			.page-measure {
-				position: absolute;
-				top: 0;
-				left: 0;
-				visibility: hidden;
-				pointer-events: none;
-			}
-			/* The first page (title and facts) is centered. */
-			.page.is-details {
-				display: flex;
-				flex-direction: column;
-				justify-content: center;
-				text-align: center;
-			}
-			.book-title {
-				font-size: 2em;
-				line-height: 1.15;
-				margin: 0 0 0.4em;
-			}
-			.book-series {
-				font-style: italic;
-				margin: 0 0 0.3em;
-			}
-			.book-author {
-				margin: 0 0 1.5em;
-			}
-			.book-facts {
-				list-style: none;
-				padding: 0;
-				margin: 0 auto;
-				text-align: left;
-			}
-			.book-facts li {
-				display: flex;
-				justify-content: space-between;
-				gap: 1.5em;
-				padding: 0.3em 0;
-				border-bottom: 1px dotted rgb(0 0 0 / 0.2);
-			}
-			.fact-label {
-				color: #7a6a58;
-			}
-			.page h3 {
-				font-size: 1.15em;
-				margin: 0 0 0.5em;
-			}
-			.page h3:not(:first-child) {
-				margin-top: 1.2em;
-			}
-			.page p {
-				margin: 0 0 0.8em;
-			}
-			.page blockquote {
-				margin: 0 0 0.9em;
-				padding-left: 0.9em;
-				border-left: 2px solid rgb(122 59 28 / 0.4);
-				font-style: italic;
-			}
-			.full-page {
-				display: inline-block;
-				margin-top: 0.5em;
-				color: #7a3b1c;
-			}
-			.page-number {
-				position: absolute;
-				bottom: 1em;
-				left: 0;
-				right: 0;
-				text-align: center;
-				font-size: 0.8em;
-				color: #7a6a58;
-			}
-			/* Clickable pages: the cursor arrow shows which way a click turns. */
-			.page-left.can-turn {
-				cursor: w-resize;
-			}
-			.page-right.can-turn {
-				cursor: e-resize;
-			}
-			.page a {
-				cursor: pointer;
-			}
-			/* Top-right corner while a book is open, across from "Back to shelves". */
-			#book-close {
-				position: fixed;
-				z-index: 3;
-				top: 1rem;
-				right: 1.5rem;
-				border: none;
-				border-radius: 4px;
-				padding: 0.3rem 0.7rem;
-				background: rgb(26 17 11 / 0.85);
-				color: #f4efe4;
-				font: inherit;
-				cursor: pointer;
-			}
-			#book-close:hover {
-				background: rgb(60 40 25 / 0.95);
-			}
-			#book-close[hidden] {
-				display: none;
-			}
-			/* The same books as a plain list of links: read by screen readers and search engines,
-			   and shown if JavaScript is off. Hidden visually otherwise. */
-			.book-list {
-				position: absolute;
-				width: 1px;
-				height: 1px;
-				overflow: hidden;
-				clip-path: inset(50%);
-			}
-			/* List view: the 3D scene goes away and the grid of covers shows instead. */
-			body.list-view #scene,
-			body.list-view #spacer {
-				display: none;
-			}
-			body.list-view .book-list {
-				position: static;
-				width: auto;
-				height: auto;
-				overflow: visible;
-				clip-path: none;
-				max-width: 1100px;
-				margin: 0 auto;
-				padding: 4.5rem 1.5rem 3rem;
-			}
-			.book-list ul {
-				list-style: none;
-				padding: 0;
-				margin: 0;
-				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-				gap: 1.5rem 1rem;
-			}
-			.book-list a {
-				display: flex;
-				flex-direction: column;
-				gap: 0.3rem;
-				color: inherit;
-				text-decoration: none;
-			}
-			.book-list img,
-			.no-cover {
-				width: 100%;
-				height: auto;
-				aspect-ratio: 2 / 3;
-				object-fit: cover;
-				border-radius: 2px;
-				box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
-			}
-			.no-cover {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				box-sizing: border-box;
-				padding: 0.5rem;
-				text-align: center;
-				font-weight: bold;
-				font-size: 0.9rem;
-			}
-			.list-title {
-				font-size: 0.85rem;
-				line-height: 1.2;
-			}
-			.list-author {
-				font-size: 0.75rem;
-				color: #bfae98;
-			}
-			.book-list a:hover .list-title {
-				text-decoration: underline;
-			}
-		</style>
-	</head>
-	<body>
-		<canvas id="scene" aria-hidden="true"></canvas>
-		<div id="spacer"></div>
-		<p class="overlay">
-			<a href="/shelves">← Back to shelves</a>
-			<button id="view-toggle" type="button" aria-pressed="false">List view</button>
-		</p>
+<ShelvesLayout title="Books · Shelves">
+	<h1>Books</h1>
+	<p class="intro">Everything I've read, and what I thought of it.</p>
+
+	<!-- The big numbers. -->
+	<div class="stats">
+		<div class="stat">
+			<span class="stat-number">{total}</span>
+			<span class="stat-label">books read (all time)</span>
+		</div>
+		<div class="stat">
+			<span class="stat-number">{readInYear}</span>
+			<span class="stat-label">read in {thisYear}</span>
+		</div>
+		<div class="stat">
+			<span class="stat-number">{average.toFixed(1)}★</span>
+			<span class="stat-label">average rating</span>
+		</div>
+		<div class="stat">
+			<a class="stat-title" href={`/shelves/books/${mostRecent.id}`}>{mostRecent.data.title} by {mostRecent.data.author}</a>
+			<span class="stat-label">most recent read</span>
+		</div>
+	</div>
+
+	<!-- Step 4: the books-per-year chart goes here. -->
+	<div id="books-chart"></div>
+
+	<div class="lists">
+		<div class="list-card">
+			<h3>Ratings</h3>
+			<ul>
+				{ratingsBreakdown.map(({ stars, count }) => (
+					<li>
+						<span>{'★'.repeat(stars)}</span>
+						<span>{count}</span>
+					</li>
+				))}
+			</ul>
+		</div>
+		<div class="list-card">
+			<h3>Most-read authors</h3>
+			<ul>
+				{topAuthors.map(({ author, count }) => (
+					<li>
+						<span>{author}</span>
+						<span>{count}</span>
+					</li>
+				))}
+			</ul>
+		</div>
+	</div>
+
+	<!-- The shelf spans the full window width, so it goes in the layout's "wide" slot (below <main>). -->
+	<Fragment slot="wide">
+		<section class="shelf-section" aria-label="Bookshelf">
+			<div class="shelf-toolbar">
+				<h2>The shelf</h2>
+				<div class="view-switch" role="group" aria-label="Show the books as">
+					<button id="show-shelf" type="button" aria-pressed="true">Shelf</button>
+					<button id="show-list" type="button" aria-pressed="false">List</button>
+				</div>
+			</div>
+			<!-- The stage: a tall box whose height is set by the script; the sticky 3D canvas lives inside it. -->
+			<div id="spacer" class="shelf-stage">
+				<canvas id="scene" aria-hidden="true"></canvas>
+			</div>
+
+			<!-- The same books as a grid of covers: the list view. While the 3D shelf is showing, it's hidden visually
+			     but still there for screen readers and search engines. The covers use data-src instead of src, so
+			     they only download when list view is first opened (the script copies data-src into src). -->
+			<nav class="book-list" aria-label="Books">
+				<ul>
+					{shelfBooks.map((book) => (
+						<li>
+							<a href={`/shelves/books/${book.id}`}>
+								{book.cover ? (
+									<img data-src={book.cover} alt="" width="200" height="300" loading="lazy" />
+								) : (
+									<span class="no-cover" aria-hidden="true" style={`background: ${book.color}; color: ${book.textColor}`}>
+										{book.title.split(':')[0]}
+									</span>
+								)}
+								<span class="list-title">{book.title}</span>
+								<span class="list-author">{book.author}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</nav>
+		</section>
 
 		<!-- Filled in and positioned by src/scripts/openBook.ts when a book is opened: the two pages, and the Close button. -->
 		<div id="book-panel" role="dialog" aria-label="Book details. Click the pages or use the arrow keys to turn them." hidden>
@@ -316,28 +159,6 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 		</div>
 		<button id="book-close" type="button" aria-label="Close book (Escape)" hidden>✕ Close</button>
 
-		<!-- The same books as a grid of covers: the list view. While the 3D shelf is showing, it's hidden visually
-		     but still there for screen readers and search engines. The covers use data-src instead of src, so
-		     they only download when list view is first opened (the script copies data-src into src). -->
-		<nav class="book-list" aria-label="Books">
-			<ul>
-				{shelfBooks.map((book) => (
-					<li>
-						<a href={`/shelves/books/${book.id}`}>
-							{book.cover ? (
-								<img data-src={book.cover} alt="" width="200" height="300" loading="lazy" />
-							) : (
-								<span class="no-cover" aria-hidden="true" style={`background: ${book.color}; color: ${book.textColor}`}>
-									{book.title.split(':')[0]}
-								</span>
-							)}
-							<span class="list-title">{book.title}</span>
-							<span class="list-author">{book.author}</span>
-						</a>
-					</li>
-				))}
-			</ul>
-		</nav>
 		<noscript><style>.book-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; } .book-list img { display: none; }</style></noscript>
 
 		<!-- Book data for the browser script. set:html puts the JSON in as-is (no HTML escaping), so every "<"
@@ -358,14 +179,11 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 				},
 				books,
 			);
-			// --- Shelf view / list view. The choice is remembered for next time (localStorage), and each view
-			// keeps its own scroll position when switching back and forth.
-			const toggle = document.getElementById('view-toggle')!;
-			let view: 'shelf' | 'list' = 'shelf';
-			const scrollOf = { shelf: 0, list: 0 };
+			// --- Shelf view / list view. The choice is remembered for next time (localStorage).
+			const shelfButton = document.getElementById('show-shelf')!;
+			const listButton = document.getElementById('show-list')!;
+			const toolbar = document.querySelector<HTMLElement>('.shelf-toolbar')!;
 			function showView(next: 'shelf' | 'list') {
-				scrollOf[view] = window.scrollY;
-				view = next;
 				const list = next === 'list';
 				document.body.classList.toggle('list-view', list);
 				if (list) {
@@ -374,13 +192,16 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 						img.removeAttribute('data-src');
 					}
 				}
-				toggle.textContent = list ? 'Shelf view' : 'List view';
-				toggle.setAttribute('aria-pressed', String(list));
+				shelfButton.setAttribute('aria-pressed', String(!list));
+				listButton.setAttribute('aria-pressed', String(list));
 				shelf.setPaused(list); // no point drawing the 3D scene while it's hidden
-				window.scrollTo(0, scrollOf[next]);
+				// If you'd scrolled down past the switch, bring it back to the top of the screen.
+				const toolbarTop = toolbar.getBoundingClientRect().top + window.scrollY;
+				if (window.scrollY > toolbarTop) window.scrollTo(0, toolbarTop);
 				localStorage.setItem('bookshelf-view', next);
 			}
-			toggle.addEventListener('click', () => showView(view === 'list' ? 'shelf' : 'list'));
+			shelfButton.addEventListener('click', () => showView('shelf'));
+			listButton.addEventListener('click', () => showView('list'));
 			// ?view=list (or ?view=shelf) in the address wins over the remembered choice.
 			const startView = new URLSearchParams(location.search).get('view') ?? localStorage.getItem('bookshelf-view');
 			if (startView === 'list') showView('list');
@@ -400,5 +221,347 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 				});
 			}
 		</script>
-	</body>
-</html>
+	</Fragment>
+</ShelvesLayout>
+
+<!-- is:global: Astro normally scopes a page's styles to the elements written in this file. The book
+     details are created later by the script, so these styles must apply page-wide to reach them. -->
+<style is:global>
+	/* The shelf section spans the full window width. The stage is a tall box (its height is set by the
+	   script, from the height of the bookcase); the canvas inside it is "sticky": once it reaches the
+	   top of the screen it stays there while you scroll through the rest of the stage, and the script
+	   moves the 3D camera down the bookcase as you go. */
+	.shelf-stage {
+		position: relative;
+	}
+	#scene {
+		position: sticky;
+		top: 0;
+		display: block;
+		width: 100%;
+		height: 100vh;
+		height: 100svh; /* phones: the screen height without the browser's bars, so it doesn't jump */
+	}
+	.shelf-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		max-width: 1000px;
+		margin: 0 auto;
+		padding: 0 1.5rem 1rem;
+	}
+	.shelf-toolbar h2 {
+		margin: 0;
+	}
+	/* Shelf | List: two buttons that look like one switch. */
+	.view-switch {
+		display: flex;
+		border: 1px solid var(--wood-light);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+	.view-switch button {
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		padding: 0.35rem 1rem;
+		cursor: pointer;
+	}
+	.view-switch button[aria-pressed='true'] {
+		background: var(--wood-light);
+		color: var(--paper);
+	}
+	/* The details laid over an open book's two pages. The script sets its position and size every
+	   frame to match the 3D spread, and its font size so the text scales with the book. */
+	#book-panel {
+		position: fixed;
+		touch-action: none; /* swipes on the pages turn them (handled by the script), not scroll or zoom */
+		z-index: 2;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		color: #2b2118;
+		pointer-events: auto;
+	}
+	#book-panel[hidden] {
+		display: none;
+	}
+	/* One page of the open book. Its padding is in em (not %), because the invisible measuring page
+	   (below) must have exactly the same padding, and % would be measured against a different box. */
+	.page {
+		position: relative;
+		box-sizing: border-box;
+		padding: 2.8em 2.8em 2.6em;
+		overflow: hidden; /* text never scrolls: it's split into pages instead */
+		line-height: 1.45;
+	}
+	/* A soft shadow toward the spine on each page, so the flat pages look like they curve into the binding. */
+	.page-left {
+		background: linear-gradient(to right, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
+	}
+	.page-right {
+		background: linear-gradient(to left, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
+	}
+	/* The invisible copy of a page, used to measure how much text fits. */
+	.page-measure {
+		position: absolute;
+		top: 0;
+		left: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+	/* The first page (title and facts) is centered. */
+	.page.is-details {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		text-align: center;
+	}
+	.book-title {
+		font-size: 2em;
+		line-height: 1.15;
+		margin: 0 0 0.4em;
+	}
+	.book-series {
+		font-style: italic;
+		margin: 0 0 0.3em;
+	}
+	.book-author {
+		margin: 0 0 1.5em;
+	}
+	.book-facts {
+		list-style: none;
+		padding: 0;
+		margin: 0 auto;
+		text-align: left;
+	}
+	.book-facts li {
+		display: flex;
+		justify-content: space-between;
+		gap: 1.5em;
+		padding: 0.3em 0;
+		border-bottom: 1px dotted rgb(0 0 0 / 0.2);
+	}
+	.fact-label {
+		color: #7a6a58;
+	}
+	.page h3 {
+		font-size: 1.15em;
+		margin: 0 0 0.5em;
+	}
+	.page h3:not(:first-child) {
+		margin-top: 1.2em;
+	}
+	.page p {
+		margin: 0 0 0.8em;
+	}
+	.page blockquote {
+		margin: 0 0 0.9em;
+		padding-left: 0.9em;
+		border-left: 2px solid rgb(122 59 28 / 0.4);
+		font-style: italic;
+	}
+	.full-page {
+		display: inline-block;
+		margin-top: 0.5em;
+		color: #7a3b1c;
+	}
+	.page-number {
+		position: absolute;
+		bottom: 1em;
+		left: 0;
+		right: 0;
+		text-align: center;
+		font-size: 0.8em;
+		color: #7a6a58;
+	}
+	/* Clickable pages: the cursor arrow shows which way a click turns. */
+	.page-left.can-turn {
+		cursor: w-resize;
+	}
+	.page-right.can-turn {
+		cursor: e-resize;
+	}
+	.page a {
+		cursor: pointer;
+	}
+	/* Top-right corner while a book is open. */
+	#book-close {
+		position: fixed;
+		z-index: 3;
+		top: 1rem;
+		right: 1.5rem;
+		border: none;
+		border-radius: 4px;
+		padding: 0.3rem 0.7rem;
+		background: rgb(26 17 11 / 0.85);
+		color: #f4efe4;
+		font: inherit;
+		cursor: pointer;
+	}
+	#book-close:hover {
+		background: rgb(60 40 25 / 0.95);
+	}
+	#book-close[hidden] {
+		display: none;
+	}
+	/* The same books as a plain list of links: read by screen readers and search engines,
+	   and shown if JavaScript is off. Hidden visually otherwise. */
+	.book-list {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* List view: the 3D shelf goes away and the grid of covers shows instead. */
+	body.list-view .shelf-stage {
+		display: none;
+	}
+	body.list-view .book-list {
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
+		clip-path: none;
+		max-width: 1000px;
+		margin: 0 auto;
+		padding: 0 1.5rem 4rem;
+	}
+	.book-list ul {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+		gap: 1.5rem 1rem;
+	}
+	.book-list a {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		color: inherit;
+		text-decoration: none;
+	}
+	.book-list img,
+	.no-cover {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 2 / 3;
+		object-fit: cover;
+		border-radius: 2px;
+		box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+	}
+	.no-cover {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		padding: 0.5rem;
+		text-align: center;
+		font-weight: bold;
+		font-size: 0.9rem;
+	}
+	.list-title {
+		font-size: 0.85rem;
+		line-height: 1.2;
+	}
+	.list-author {
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	.book-list a:hover .list-title {
+		text-decoration: underline;
+	}
+</style>
+
+<style>
+	/* Scoped: the stats at the top. Colors come from the layout's theme variables. */
+	h1 {
+		margin-bottom: 0.2rem;
+	}
+	.intro {
+		color: var(--muted);
+		margin-top: 0;
+	}
+	section {
+		margin-bottom: 3rem;
+	}
+	.section-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	/* The stat cards: as many per row as fit, each at least 200px wide (4 per row on a laptop, 1 on a phone). */
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 1rem;
+	}
+	.stat,
+	.list-card,
+	.coming-soon {
+		background: var(--wood);
+		border: 1px solid var(--wood-light);
+		border-radius: 6px;
+		padding: 1rem 1.25rem;
+	}
+	.stat {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 0.4rem;
+	}
+	.stat-number {
+		font-size: 2.2rem;
+		line-height: 1;
+	}
+	.stat-title {
+		font-size: 1.1rem;
+		line-height: 1.25;
+		color: var(--paper);
+	}
+	.stat-label {
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+
+	#books-chart {
+		margin: 1.5rem 0;
+	}
+
+	/* Ratings and authors, side by side (stacked on narrow screens). */
+	.lists {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		gap: 1rem;
+	}
+	.list-card h3 {
+		margin: 0 0 0.5rem;
+		font-size: 1rem;
+		color: var(--muted);
+		font-weight: normal;
+	}
+	.list-card ul {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.list-card li {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.3rem 0;
+		border-bottom: 1px dotted var(--wood-light);
+	}
+	.list-card li:last-child {
+		border-bottom: none;
+	}
+
+	.coming-soon {
+		color: var(--muted);
+		font-style: italic;
+	}
+</style>

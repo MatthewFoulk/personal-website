@@ -340,11 +340,12 @@ const SINGLE_PAGE_BELOW = 760; // px of window width
 export function createBookOpener(options: {
 	scene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
+	canvas: HTMLCanvasElement; // the 3D canvas, so the panel can be lined up with it on the screen
 	panel: HTMLElement; // the two HTML pages laid over the spread
 	closeButton: HTMLElement; // the Close button in the top-right corner
 	frontOfShelf: number; // z of the shelf's front edge; the dimming layer sits just in front of it
 }) {
-	const { scene, camera, panel, closeButton, frontOfShelf } = options;
+	const { scene, camera, canvas, panel, closeButton, frontOfShelf } = options;
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const pageLeft = panel.querySelector<HTMLElement>('.page-left')!;
 	const pageRight = panel.querySelector<HTMLElement>('.page-right')!;
@@ -713,12 +714,13 @@ export function createBookOpener(options: {
 		const { group, data, timeline } = current;
 		const { width: w, height: h, depth: d } = data;
 		group.updateWorldMatrix(true, false); // use this frame's position (incl. the slider), not last frame's
+		const rect = canvas.getBoundingClientRect(); // where the canvas is on the screen
 		let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 		for (const [z, y] of [[-d / 2, h / 2], [-d / 2, -h / 2], [1.5 * d, h / 2], [1.5 * d, -h / 2]]) {
 			corner.set(w / 2, y, z);
 			group.localToWorld(corner).project(camera); // -> screen coordinates from -1 to 1
-			const sx = ((corner.x + 1) / 2) * window.innerWidth;
-			const sy = ((1 - corner.y) / 2) * window.innerHeight;
+			const sx = rect.left + ((corner.x + 1) / 2) * rect.width;
+			const sy = rect.top + ((1 - corner.y) / 2) * rect.height;
 			minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
 			minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
 		}

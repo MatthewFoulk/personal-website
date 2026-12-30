@@ -6,6 +6,7 @@
 // Units: 1 scene unit = 100px of the flat spines page, so a 230px-tall spine is 2.3 units tall.
 
 import * as THREE from 'three';
+import gsap from 'gsap';
 import { hashOf } from '../lib/spines';
 import { createBookOpener, preloadCover, type BookMeshData } from './openBook';
 
@@ -456,9 +457,11 @@ export function createBookshelf(
 	// --- Camera and scrolling. The camera frames the bookcase width; scrolling the page moves it down.
 	let worldPerPixel = 0.01;
 	let visibleHeight = 6;
+	// The canvas is about screen-sized (it's sticky inside the tall "stage", see the page's CSS); measure it.
 	function resize() {
-		const width = window.innerWidth;
-		const height = window.innerHeight;
+		const width = canvas.clientWidth;
+		const height = canvas.clientHeight;
+		if (!width || !height) return; // hidden (list view): resized again when it comes back
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
 		// Distance so the whole bookcase (plus a margin) fits across the screen.
@@ -469,44 +472,71 @@ export function createBookshelf(
 		visibleHeight = 2 * Math.tan(halfFov) * distance;
 		worldPerPixel = visibleHeight / height;
 		camera.updateProjectionMatrix();
-		// Make the page tall enough to scroll from the top of the bookcase to the bottom.
+		// Make the stage tall enough to scroll from the top of the bookcase to the bottom.
 		spacer.style.height = `${(caseHeight + 1.2) / worldPerPixel}px`;
+	}
+
+	// Where the stage starts on the page, and how far you can scroll while the canvas is stuck to the top.
+	const stageTop = () => spacer.getBoundingClientRect().top + window.scrollY;
+	const stageScroll = () => Math.max(0, spacer.offsetHeight - canvas.clientHeight);
+	// How far into the stage you've scrolled: 0 until the canvas reaches the top of the screen (you're still
+	// reading the stats), then growing as you scroll down the bookcase, and stopping at the bottom.
+	function stageProgress() {
+		return THREE.MathUtils.clamp(window.scrollY - stageTop(), 0, stageScroll());
 	}
 	resize();
 	window.addEventListener('resize', resize);
 
 	// --- Hover and click: a ray from the camera through the mouse finds the book under it.
 	const raycaster = new THREE.Raycaster();
-	const pointer = new THREE.Vector2(2, 2); // off-screen until the mouse moves
+	const pointer = new THREE.Vector2(2, 2); // the mouse in canvas coordinates (-1 to 1); off-canvas = 2
+	let mouse: { x: number; y: number } | null = null; // the mouse on the screen, while it's over the canvas
 	let hovered: THREE.Mesh | null = null;
 	const tilt = { x: 0, y: 0 }; // tiny camera sway toward the mouse, for a bit of life
 
-	canvas.addEventListener('pointermove', (event) => {
-		pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-		pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
-	});
-	canvas.addEventListener('pointerleave', () => pointer.set(2, 2));
+	// Screen position -> canvas coordinates (-1 to 1 across and up), which is what the raycaster wants.
+	// Measured from the canvas's current spot on the screen, since the page (and canvas) can scroll.
+	function toCanvas(x: number, y: number, out: THREE.Vector2) {
+		const rect = canvas.getBoundingClientRect();
+		return out.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+	}
+	canvas.addEventListener('pointermove', (event) => (mouse = { x: event.clientX, y: event.clientY }));
+	canvas.addEventListener('pointerleave', () => (mouse = null));
 	// Touch: there's no hovering, and a finger that starts scrolling shouldn't leave a book pulled out.
-	canvas.addEventListener('pointercancel', () => pointer.set(2, 2));
+	canvas.addEventListener('pointercancel', () => (mouse = null));
 	// Clicking a book opens it. While a book is open, the opener decides: clicking the closed book
 	// (cover view) opens it again, clicking anywhere else on the dimmed shelf closes it.
-	const opener = createBookOpener({ scene, camera, ...ui, frontOfShelf: CASE_DEPTH / 2 });
+	const opener = createBookOpener({ scene, camera, canvas, ...ui, frontOfShelf: CASE_DEPTH / 2 });
 	let viewY = 0; // the height the camera is looking at (updated every frame)
+
+	// Open a book. If the shelf isn't filling the screen yet (you clicked it while still partly scrolled up
+	// in the stats, or past its end), first glide the page so it is: the open book needs the whole screen.
+	// The camera doesn't move while this happens, because the stage progress is already at its limit.
+	function openBook(mesh: THREE.Mesh) {
+		const target = THREE.MathUtils.clamp(window.scrollY, stageTop(), stageTop() + stageScroll());
+		if (Math.abs(target - window.scrollY) > 1) {
+			const scroll = { y: window.scrollY };
+			gsap.to(scroll, { y: target, duration: 0.5, ease: 'power2.inOut', onUpdate: () => window.scrollTo(0, scroll.y) });
+		}
+		opener.open(mesh, viewY);
+	}
+
 	canvas.addEventListener('click', (event) => {
 		// Aim at where the click happened. (With a mouse that's where the pointer already was; a tap on a
 		// touch screen has no hover before it, so this is the only place it's known.)
-		const at = new THREE.Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
-		raycaster.setFromCamera(at, camera);
+		raycaster.setFromCamera(toCanvas(event.clientX, event.clientY, new THREE.Vector2()), camera);
 		if (opener.isActive()) {
 			opener.handleClick(raycaster);
 		} else {
 			const hit = raycaster.intersectObjects(bookMeshes, false)[0];
-			if (hit) opener.open(hit.object as THREE.Mesh, viewY);
+			if (hit) openBook(hit.object as THREE.Mesh);
 		}
-		if ((event as PointerEvent).pointerType === 'touch') pointer.set(2, 2); // no lingering "hover" after a tap
+		if ((event as PointerEvent).pointerType === 'touch') mouse = null; // no lingering "hover" after a tap
 	});
 
 	function updateHover() {
+		if (mouse) toCanvas(mouse.x, mouse.y, pointer);
+		else pointer.set(2, 2);
 		raycaster.setFromCamera(pointer, camera);
 		const hit = raycaster.intersectObjects(bookMeshes, false)[0];
 		const next = (hit?.object as THREE.Mesh) ?? null;
@@ -528,7 +558,7 @@ export function createBookshelf(
 		if (paused) return;
 		// Camera follows the page scroll.
 		const topY = caseTop + 0.9 - visibleHeight / 2;
-		const y = topY - window.scrollY * worldPerPixel;
+		const y = topY - stageProgress() * worldPerPixel;
 		viewY = y;
 		// The camera sways toward the mouse, except while a book is open (then it holds still).
 		const swaying = !opener.isActive() && pointer.x <= 1;
@@ -568,11 +598,12 @@ export function createBookshelf(
 		// Open a book by its id (used by the ?open= testing aid).
 		openById(id: string) {
 			const mesh = bookMeshes.find((m) => (m.userData as BookMeshData).book.id === id);
-			if (mesh) opener.open(mesh, viewY);
+			if (mesh) openBook(mesh);
 		},
 		// Stop drawing while the shelf is hidden (list view), and start again.
 		setPaused(value: boolean) {
 			paused = value;
+			if (!paused) resize(); // its size may have changed while it was hidden
 		},
 	};
 }
