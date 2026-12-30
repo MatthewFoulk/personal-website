@@ -4,7 +4,6 @@ import { getCollection } from 'astro:content';
 import * as stats from '../../lib/stats';
 
 const books = await getCollection('books');
-const { longest, shortest } = stats.longestAndShortest(books);
 const recent = stats.mostRecent(books);
 
 const results = {
@@ -14,8 +13,6 @@ const results = {
 	averageRating: stats.averageRating(books),
 	ratingBreakdown: stats.ratingBreakdown(books),
 	topAuthors: stats.topAuthors(books),
-	longest: `${longest.data.title} (${longest.data.pages} pages)`,
-	shortest: `${shortest.data.title} (${shortest.data.pages} pages)`,
 	readThisYear: stats.readInYear(books),
 	mostRecent: `${recent.data.title} (${recent.data.finished?.toISOString().slice(0, 10)})`,
 };
