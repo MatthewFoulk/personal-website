@@ -6,4 +6,7 @@ finished: 2020-11-09
 pages: 319
 published: 2018
 goodreadsId: 40121378
+cover: "/covers/atomic-habits.jpg"
+summary: "No matter your goals, Atomic Habits offers a proven framework for improving every day. James Clear, one of the world's leading experts on habit formation, reveals practical strategies that will teach you exactly how to form good habits, break bad ones, and master the tiny behaviors that lead to remarkable results."
+summarySource: "Open Library"
 ---

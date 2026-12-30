@@ -9,4 +9,5 @@ finished: 2023-01-01
 pages: 160
 published: 2018
 goodreadsId: 33551363
+cover: "/covers/white-sand-volume-2.jpg"
 ---

@@ -9,4 +9,5 @@ finished: 2024-01-20
 pages: 464
 published: 2022
 goodreadsId: 59515764
+cover: "/covers/dreadgod.jpg"
 ---

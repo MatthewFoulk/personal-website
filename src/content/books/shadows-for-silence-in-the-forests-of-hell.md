@@ -6,4 +6,5 @@ finished: 2023-01-01
 pages: 50
 published: 2013
 goodreadsId: 21411388
+cover: "/covers/shadows-for-silence-in-the-forests-of-hell.jpg"
 ---

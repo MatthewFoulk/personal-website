@@ -5,4 +5,5 @@ rating: 3
 pages: 123
 published: 1942
 goodreadsId: 49552
+cover: "/covers/the-stranger.jpg"
 ---

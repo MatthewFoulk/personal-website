@@ -9,4 +9,5 @@ finished: 2023-11-29
 pages: 370
 published: 2017
 goodreadsId: 35023786
+cover: "/covers/blackflame.jpg"
 ---
