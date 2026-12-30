@@ -3,31 +3,11 @@
 // Each book is a spine: color from its cover (spineColor), width from its page count,
 // a small stable height variation, and the title written sideways.
 import { getCollection } from 'astro:content';
+import { spineStyle } from '../../lib/spines';
 
 const books = (await getCollection('books')).sort(
 	(a, b) => (b.data.finished?.getTime() ?? 0) - (a.data.finished?.getTime() ?? 0),
 );
-
-// A stable number from a string: the same title always gives the same number.
-// Used so heights (and colors for books with no cover) don't change on every build.
-function hashOf(text: string) {
-	let hash = 0;
-	for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; // >>> 0 keeps it a positive whole number
-	return hash;
-}
-
-// Pick dark or light text, whichever is readable on the spine color.
-function textColorOn(hex: string) {
-	const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-	const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255; // how bright it looks to the eye
-	return brightness > 0.6 ? '#1d1a16' : '#f4efe4';
-}
-
-// Books with no cover get a muted color chosen from the title.
-const fallbackColor = (title: string) => {
-	const hue = hashOf(title) % 360;
-	return `hsl(${hue} 35% 32%)`;
-};
 
 // Rough width of text in pixels: on average a character is about 0.6 × the font size wide (bold serif; estimated on the safe side).
 // Good enough to choose a font size; anything that still doesn't fit is cut off with "…".
@@ -86,19 +66,14 @@ function layoutSpine(title: string, author: string, width: number, height: numbe
 }
 
 const spines = books.map((book) => {
-	const { title, author, pages, spineColor } = book.data;
-	const hash = hashOf(title);
-	const width = Math.min(80, Math.max(18, 14 + (pages ?? 300) * 0.05)); // 21 pages -> 18px, 640 -> 46px, 1344 -> 80px
-	const height = 200 + (hash % 56); // 200–255px
+	const { title, author } = book.data;
+	const style = spineStyle(book.data); // size and colors, shared with the 3D shelf
 	return {
 		id: book.id,
 		title,
 		author,
-		color: spineColor ?? fallbackColor(title),
-		textColor: spineColor ? textColorOn(spineColor) : '#f4efe4',
-		width,
-		height,
-		...layoutSpine(title, author, width, height),
+		...style,
+		...layoutSpine(title, author, style.width, style.height),
 	};
 });
 ---
