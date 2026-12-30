@@ -43,7 +43,9 @@ export type ShelfBook = {
 // ---------------------------------------------------------------------------
 // Layout numbers (scene units)
 // ---------------------------------------------------------------------------
-const SHELF_WIDTH = 11; // inside width of the bookcase (1100px, like the flat page)
+const WIDE_SHELF = 11; // inside width of the bookcase (1100px, like the flat page)
+const NARROW_SHELF = 5.2; // on phones: half as wide, so the books show at about twice the size
+const NARROW_BELOW = 700; // px of window width
 const ROW_HEIGHT = 2.9; // floor-to-floor height of one shelf
 const BOARD = 0.14; // shelf board thickness
 const SIDE = 0.3; // side panel thickness
@@ -219,6 +221,9 @@ export function createBookshelf(
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping; // softer, film-like highlights
 	renderer.toneMappingExposure = 1.1;
+
+	// Chosen once, when the page loads (turning a phone sideways keeps the narrow shelf, which still works).
+	const SHELF_WIDTH = window.innerWidth < NARROW_BELOW ? NARROW_SHELF : WIDE_SHELF;
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color('#1a110b');
@@ -481,15 +486,24 @@ export function createBookshelf(
 		pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
 	});
 	canvas.addEventListener('pointerleave', () => pointer.set(2, 2));
+	// Touch: there's no hovering, and a finger that starts scrolling shouldn't leave a book pulled out.
+	canvas.addEventListener('pointercancel', () => pointer.set(2, 2));
 	// Clicking a book opens it. While a book is open, the opener decides: clicking the closed book
 	// (cover view) opens it again, clicking anywhere else on the dimmed shelf closes it.
 	const opener = createBookOpener({ scene, camera, ...ui, frontOfShelf: CASE_DEPTH / 2 });
 	let viewY = 0; // the height the camera is looking at (updated every frame)
-	canvas.addEventListener('click', () => {
+	canvas.addEventListener('click', (event) => {
+		// Aim at where the click happened. (With a mouse that's where the pointer already was; a tap on a
+		// touch screen has no hover before it, so this is the only place it's known.)
+		const at = new THREE.Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
+		raycaster.setFromCamera(at, camera);
 		if (opener.isActive()) {
-			raycaster.setFromCamera(pointer, camera);
 			opener.handleClick(raycaster);
-		} else if (hovered) opener.open(hovered, viewY);
+		} else {
+			const hit = raycaster.intersectObjects(bookMeshes, false)[0];
+			if (hit) opener.open(hit.object as THREE.Mesh, viewY);
+		}
+		if ((event as PointerEvent).pointerType === 'touch') pointer.set(2, 2); // no lingering "hover" after a tap
 	});
 
 	function updateHover() {
@@ -507,8 +521,11 @@ export function createBookshelf(
 		canvas.title = hovered ? hovered.userData.book.title : '';
 	}
 
-	// --- Animation loop: runs every frame (~60 times a second).
+	// --- Animation loop: runs every frame (~60 times a second), unless paused (list view is showing).
+	let paused = false;
 	function frame() {
+		requestAnimationFrame(frame);
+		if (paused) return;
 		// Camera follows the page scroll.
 		const topY = caseTop + 0.9 - visibleHeight / 2;
 		const y = topY - window.scrollY * worldPerPixel;
@@ -544,7 +561,6 @@ export function createBookshelf(
 		}
 
 		renderer.render(scene, camera);
-		requestAnimationFrame(frame);
 	}
 	requestAnimationFrame(frame);
 
@@ -553,6 +569,10 @@ export function createBookshelf(
 		openById(id: string) {
 			const mesh = bookMeshes.find((m) => (m.userData as BookMeshData).book.id === id);
 			if (mesh) opener.open(mesh, viewY);
+		},
+		// Stop drawing while the shelf is hidden (list view), and start again.
+		setPaused(value: boolean) {
+			paused = value;
 		},
 	};
 }

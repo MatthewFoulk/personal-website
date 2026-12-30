@@ -1,5 +1,7 @@
 // Phase 4: pulling a book off the 3D shelf, opening it, and turning its pages.
 //
+// On phones (narrow screens) the open book is shown one page at a time; see SINGLE_PAGE_BELOW.
+//
 // When a book is clicked, its shelf box is swapped (in the same frame, so you never see it) for an
 // identical-looking book made of parts: a page block, a front cover on a hinge at the spine, and one
 // loose page ("leaf") used for page-turn animations. A GSAP timeline slides it out, carries it to the
@@ -331,6 +333,10 @@ function paginate(blocks: Block[], measure: HTMLElement) {
 
 type View = 'opening' | 'open' | 'to-cover' | 'cover' | 'closing';
 
+// Narrow screens (phones) show one page at a time: the camera zooms in so a single page fills the screen,
+// and the book slides over to show the left or right page. Wider screens show the whole spread.
+const SINGLE_PAGE_BELOW = 760; // px of window width
+
 export function createBookOpener(options: {
 	scene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
@@ -361,6 +367,7 @@ export function createBookOpener(options: {
 		mesh: THREE.Mesh;
 		data: BookMeshData;
 		group: THREE.Group;
+		slider: THREE.Group; // holds the book; slid sideways in single-page mode to show the left or right page
 		leaf: THREE.Group;
 		timeline: gsap.core.Timeline;
 		scrub: gsap.core.Tween | null; // the tweenTo() currently moving the timeline, if any
@@ -369,16 +376,28 @@ export function createBookOpener(options: {
 		pages: HTMLElement[][];
 		pagesFor: string; // the page size the pages were measured for, e.g. "412x530"
 		spread: number;
-		turning: gsap.core.Timeline | null;
+		single: boolean; // one page at a time (phones)
+		side: 0 | 1; // single-page mode: showing the left (0) or right (1) page of the spread
+		turning: gsap.core.Animation | null; // a page turn (or slide) in progress
 	} | null = null;
 	const panelState = { opacity: 0 };
 	const originalTitle = document.title;
 
-	// Move the timeline to a moment (smoothly), then call `done`.
+	// Where the slider should be: in single-page mode, shifted so the page being read is centered
+	// (the left page is centered when the book moves right by half a page width, and vice versa).
+	// Otherwise, and whenever the book is closed, not shifted at all.
+	function slideX(c: NonNullable<typeof current>) {
+		const closed = c.view === 'cover' || c.view === 'to-cover' || c.view === 'closing';
+		if (!c.single || closed) return 0;
+		return c.side === 0 ? c.data.depth / 2 : -c.data.depth / 2;
+	}
+
+	// Move the timeline to a moment (smoothly), then call `done`. The slider moves along with it.
 	function scrubTo(time: number, view: View, done: () => void) {
 		if (!current) return;
 		const c = current;
 		c.scrub?.kill();
+		const from = c.timeline.time();
 		c.view = view;
 		updateControls();
 		c.scrub = c.timeline.tweenTo(time, {
@@ -388,24 +407,38 @@ export function createBookOpener(options: {
 				done();
 			},
 		});
+		// When opening, slide while the cover swings open (not while the book is still flying over).
+		const delay = time > COVER_TIME && from < COVER_TIME ? (COVER_TIME - from) / c.timeline.timeScale() : 0;
+		gsap.killTweensOf(c.slider.position);
+		gsap.to(c.slider.position, {
+			x: slideX(c),
+			duration: Math.max(0.01, c.scrub.duration() - delay),
+			delay,
+			ease: 'power2.inOut',
+		});
 	}
 
 	function open(mesh: THREE.Mesh, viewCenterY: number) {
 		if (current) return;
 		const data = mesh.userData as BookMeshData;
 		const { book, width: w, height: h, depth: d } = data;
+		const single = window.innerWidth < SINGLE_PAGE_BELOW;
 
 		// Swap the shelf box for the openable book, at exactly the same spot and tilt.
 		const { group, hinge, leaf } = buildOpenableBook(data);
 		group.position.copy(mesh.position);
 		group.rotation.z = mesh.rotation.z;
 		mesh.visible = false;
-		scene.add(group);
+		const slider = new THREE.Group(); // at the origin, so the book's position is still in world units
+		slider.add(group);
+		scene.add(slider);
 
-		// Where the book ends up: centered, close enough that the open spread (2 × depth wide)
-		// fills about 85% of the screen width, or 80% of its height, whichever comes first.
+		// Where the book ends up: centered, close enough that the open spread (2 × depth wide) fills about
+		// 85% of the screen width, or 80% of its height, whichever comes first. In single-page mode it's
+		// one page (1 × depth) that should fill the width.
 		const viewHeightAt1 = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // visible height 1 unit away
-		const distance = Math.max((2 * d) / (0.85 * viewHeightAt1 * camera.aspect), h / (0.8 * viewHeightAt1));
+		const fitWidth = single ? d / 0.92 : (2 * d) / 0.85;
+		const distance = Math.max(fitWidth / (viewHeightAt1 * camera.aspect), h / (0.8 * viewHeightAt1));
 		const target = new THREE.Vector3(0, viewCenterY, camera.position.z - distance - w / 2);
 
 		dim.visible = true;
@@ -437,13 +470,15 @@ export function createBookOpener(options: {
 		if (reducedMotion) timeline.timeScale(6);
 
 		current = {
-			mesh, data, group, leaf, timeline,
+			mesh, data, group, slider, leaf, timeline,
 			scrub: null,
 			view: 'opening',
 			blocks: flowingBlocks(book),
 			pages: [],
 			pagesFor: '',
 			spread: 0,
+			single,
+			side: 0,
 			turning: null,
 		};
 		panel.hidden = false;
@@ -473,7 +508,8 @@ export function createBookOpener(options: {
 	}
 
 	// --- Turning pages.
-	const spreadCount = () => Math.max(1, Math.ceil(((current?.pages.length ?? 0) + 1) / 2));
+	const pageCount = () => (current?.pages.length ?? 0) + 1; // + 1 for the details page
+	const spreadCount = () => Math.ceil(pageCount() / 2);
 
 	// Put spread k's two pages into the left and right HTML pages.
 	function showSpread() {
@@ -491,20 +527,43 @@ export function createBookOpener(options: {
 		updateControls();
 	}
 
+	// Single-page mode, within one spread: slide the book to show its other page. No page turns.
+	function slideTo(side: 0 | 1) {
+		const c = current!;
+		c.side = side;
+		c.turning = gsap.to(c.slider.position, {
+			x: slideX(c),
+			duration: 0.45,
+			ease: 'power2.inOut',
+			onComplete: () => (c.turning = null),
+		});
+		if (reducedMotion) c.turning.timeScale(4);
+		updateControls();
+	}
+
 	function turn(direction: 1 | -1) {
 		if (!current) return;
-		if (current.view === 'cover' || current.view === 'to-cover') {
+		const c = current;
+		if (c.view === 'cover' || c.view === 'to-cover') {
 			if (direction === 1) openFromCover();
 			return;
 		}
-		// Going back from the first spread means "show me the cover", which works even while it's still opening.
-		if (direction === -1 && current.spread === 0 && current.view === 'opening') return showCover();
-		if (current.view !== 'open' || current.turning) return;
-		const next = current.spread + direction;
+		// Going back from the first page means "show me the cover", which works even while it's still opening.
+		if (direction === -1 && c.spread === 0 && c.side === 0 && c.view === 'opening') return showCover();
+		if (c.view !== 'open' || c.turning) return;
+
+		if (c.single) {
+			// Left page -> right page of the same spread (if there is one), or back: just slide.
+			if (direction === 1 && c.side === 0) {
+				if (c.spread * 2 + 1 < pageCount()) slideTo(1);
+				return;
+			}
+			if (direction === -1 && c.side === 1) return slideTo(0);
+		}
+		const next = c.spread + direction;
 		if (next < 0) return showCover();
 		if (next >= spreadCount()) return;
 
-		const c = current;
 		const { leaf, data } = c;
 		// The right-hand page's surface is the top of the page block, at x = w/2 - t; the left-hand page
 		// is the inside of the open cover, at x = w/2. The leaf rides from one to the other as it turns.
@@ -512,15 +571,18 @@ export function createBookOpener(options: {
 		const leftX = data.width / 2 + LEAF_THICKNESS / 2 + 0.002;
 		const forward = direction === 1;
 		const pageEls = [pageLeft, pageRight];
+		// Single-page mode: follow the turning page over (forward lands on a left page, back on a right one).
+		if (c.single) c.side = forward ? 0 : 1;
 
-		c.turning = gsap.timeline({
+		const turning = gsap.timeline({
 			onComplete: () => {
 				c.turning = null;
 				leaf.visible = false;
 				if (current === c) repaginateIfNeeded(); // in case the window was resized mid-turn
 			},
 		});
-		c.turning
+		c.turning = turning;
+		turning
 			.to(pageEls, { opacity: 0, duration: 0.12, ease: 'none' })
 			.call(() => {
 				leaf.visible = true;
@@ -529,12 +591,13 @@ export function createBookOpener(options: {
 			})
 			.to(leaf.rotation, { y: forward ? -Math.PI : 0, duration: 0.55, ease: 'power1.inOut' })
 			.to(leaf.position, { x: forward ? leftX : rightX, duration: 0.55, ease: 'power1.inOut' }, '<')
+			.to(c.slider.position, { x: slideX(c), duration: 0.55, ease: 'power2.inOut' }, '<')
 			.call(() => {
 				c.spread = next;
 				showSpread();
 			})
 			.to(pageEls, { opacity: 1, duration: 0.15, ease: 'none' });
-		if (reducedMotion) c.turning.timeScale(4);
+		if (reducedMotion) turning.timeScale(4);
 	}
 
 	// Show whether each page can be clicked (the cursor turns into an arrow): the left page always can
@@ -556,6 +619,7 @@ export function createBookOpener(options: {
 		current.pages = paginate(current.blocks, measure);
 		current.pagesFor = key;
 		current.spread = Math.min(current.spread, spreadCount() - 1);
+		if (current.spread * 2 + current.side >= pageCount()) current.side = 0;
 		showSpread();
 	}
 
@@ -575,10 +639,10 @@ export function createBookOpener(options: {
 	// The timeline is all the way back at the start: put the real shelf book back and tidy up.
 	function finishClosing(c: NonNullable<typeof current>) {
 		if (current !== c) return;
-		const { mesh, data, group } = c;
+		const { mesh, data, slider } = c;
 		mesh.visible = true;
 		data.targetZ = data.restZ; // ease back into the shelf
-		scene.remove(group);
+		scene.remove(slider);
 		dim.visible = false;
 		panel.hidden = true;
 		closeButton.hidden = true;
@@ -603,14 +667,35 @@ export function createBookOpener(options: {
 		event.preventDefault();
 	});
 	closeButton.addEventListener('click', close);
-	// Click the left page to go back (from the first spread, back to the cover), the right page to go on.
-	// Not when clicking a link, or when the click was the end of selecting some text.
+
+	// Clicking the pages. Spread view: the left page goes back (from the first spread, to the cover), the
+	// right page goes on. Single-page view: tapping the left edge of the screen goes back, anywhere else on.
+	// Not when clicking a link, when the click ends a text selection, or right after a swipe.
+	let swiped = false;
 	const pageClick = (direction: 1 | -1) => (event: MouseEvent) => {
-		if ((event.target as HTMLElement).closest('a') || window.getSelection()?.toString()) return;
+		if (swiped || (event.target as HTMLElement).closest('a') || window.getSelection()?.toString()) return;
+		if (current?.single) direction = event.clientX < window.innerWidth * 0.3 ? -1 : 1;
 		turn(direction);
 	};
 	pageLeft.addEventListener('click', pageClick(-1));
 	pageRight.addEventListener('click', pageClick(1));
+
+	// Swiping (touch): swipe left for the next page, right for the previous one.
+	let swipeStart: { x: number; y: number } | null = null;
+	panel.addEventListener('pointerdown', (event) => {
+		swiped = false;
+		swipeStart = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+	});
+	panel.addEventListener('pointerup', (event) => {
+		if (!swipeStart) return;
+		const dx = event.clientX - swipeStart.x;
+		const dy = event.clientY - swipeStart.y;
+		swipeStart = null;
+		if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+			swiped = true; // so the click that follows doesn't also turn a page
+			turn(dx < 0 ? 1 : -1);
+		}
+	});
 
 	// A click on the 3D scene while a book is open: on the closed book, open it; off the book, close it.
 	function handleClick(raycaster: THREE.Raycaster) {
@@ -627,6 +712,7 @@ export function createBookOpener(options: {
 		if (!current) return;
 		const { group, data, timeline } = current;
 		const { width: w, height: h, depth: d } = data;
+		group.updateWorldMatrix(true, false); // use this frame's position (incl. the slider), not last frame's
 		let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 		for (const [z, y] of [[-d / 2, h / 2], [-d / 2, -h / 2], [1.5 * d, h / 2], [1.5 * d, -h / 2]]) {
 			corner.set(w / 2, y, z);
