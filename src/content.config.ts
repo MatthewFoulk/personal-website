@@ -23,6 +23,7 @@ const books = defineCollection({
 		summary: z.string().optional(),
 		summarySource: z.string().optional(),
 		cover: z.string().optional(), // path to the image in public/, e.g. "/covers/the-will-of-the-many.jpg"
+		spineColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), // e.g. "#31548e"; picked from the cover, can be changed by hand
 	}),
 });
 
