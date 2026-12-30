@@ -1,0 +1,512 @@
+// The 3D bookshelf (phase 3 of the graphic bookshelf).
+// Runs in the browser. Builds a Three.js scene: a wooden bookcase with every book as a 3D box,
+// its spine drawn onto a canvas texture. Scrolling the page moves the camera down the bookcase;
+// hovering a book slides it forward; clicking opens its page.
+//
+// Units: 1 scene unit = 100px of the flat spines page, so a 230px-tall spine is 2.3 units tall.
+
+import * as THREE from 'three';
+import { hashOf } from '../lib/spines';
+
+// Repeatable "random" numbers between 0 and 1: the same seed always gives the same sequence,
+// so the shelf looks identical on every visit.
+function seededRandom(seed: number) {
+	let s = (seed % 2147483646) + 1;
+	const next = () => (s = (s * 16807) % 2147483647) / 2147483647;
+	// With a small seed (like 42) the first few numbers come out tiny, so throw them away.
+	for (let i = 0; i < 5; i++) next();
+	return next;
+}
+
+export type ShelfBook = {
+	id: string;
+	title: string;
+	author: string;
+	series?: string;
+	width: number; // spine width in px
+	height: number; // spine height in px
+	color: string; // spine color (hex or hsl)
+	textColor: string;
+};
+
+// ---------------------------------------------------------------------------
+// Layout numbers (scene units)
+// ---------------------------------------------------------------------------
+const SHELF_WIDTH = 11; // inside width of the bookcase (1100px, like the flat page)
+const ROW_HEIGHT = 2.9; // floor-to-floor height of one shelf
+const BOARD = 0.14; // shelf board thickness
+const SIDE = 0.3; // side panel thickness
+const CASE_DEPTH = 1.9;
+const BOOK_GAP = 0.025; // space between books
+const HOVER_PULL = 0.45; // how far a hovered book slides forward
+const PX = 1 / 100; // px -> scene units
+
+// ---------------------------------------------------------------------------
+// Textures drawn on canvases
+// ---------------------------------------------------------------------------
+
+// Split text into lines that each fit `maxWidth` (measured with the canvas's real font metrics).
+function wrapWords(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+	const lines: string[] = [];
+	let line = '';
+	for (const word of text.split(' ')) {
+		const candidate = line ? `${line} ${word}` : word;
+		if (ctx.measureText(candidate).width <= maxWidth || !line) line = candidate;
+		else {
+			lines.push(line);
+			line = word;
+		}
+	}
+	if (line) lines.push(line);
+	return lines;
+}
+
+// Draw one spine: color, rounded-looking shading, two bands, title and author written sideways.
+// Same layout idea as the flat page, but here the canvas can measure text exactly.
+function drawSpine(book: ShelfBook, scale: number) {
+	const w = Math.round(book.width * scale);
+	const h = Math.round(book.height * scale);
+	const canvas = document.createElement('canvas');
+	canvas.width = w;
+	canvas.height = h;
+	const ctx = canvas.getContext('2d')!;
+
+	ctx.fillStyle = book.color;
+	ctx.fillRect(0, 0, w, h);
+
+	// Shading across the spine: darker edges and a soft highlight make it look round.
+	const shade = ctx.createLinearGradient(0, 0, w, 0);
+	shade.addColorStop(0, 'rgba(0,0,0,0.38)');
+	shade.addColorStop(0.25, 'rgba(255,255,255,0.13)');
+	shade.addColorStop(0.55, 'rgba(255,255,255,0)');
+	shade.addColorStop(1, 'rgba(0,0,0,0.32)');
+	ctx.fillStyle = shade;
+	ctx.fillRect(0, 0, w, h);
+
+	// Decorative bands, different for each book so they don't line up across the shelf.
+	// The style and positions come from the title, so a book always looks the same.
+	const random = seededRandom(hashOf(book.title));
+	const style = random();
+	const thin = Math.max(1, scale * 0.8);
+	const bandAt = (y: number, thickness: number, alpha: number) => {
+		ctx.globalAlpha = alpha;
+		ctx.fillStyle = book.textColor;
+		ctx.fillRect(0, h * y, w, thickness);
+		ctx.globalAlpha = 1;
+	};
+	const topY = 0.025 + random() * 0.06; // where the top decoration sits (2.5–8.5% down)
+	const bottomY = 0.9 + random() * 0.07;
+	if (style < 0.4) {
+		// no bands at all
+	} else if (style < 0.65) {
+		bandAt(topY, thin, 0.4); // one thin line at each end
+		bandAt(bottomY, thin, 0.4);
+	} else if (style < 0.85) {
+		bandAt(topY, thin, 0.35); // pairs of thin lines
+		bandAt(topY + 0.015, thin, 0.35);
+		bandAt(bottomY, thin, 0.35);
+		bandAt(bottomY + 0.015, thin, 0.35);
+	} else {
+		bandAt(topY, h * (0.025 + random() * 0.03), 0.22); // a thicker block of color near the top only
+	}
+	const titleTop = style < 0.4 ? 0.05 : Math.min(0.12, topY + 0.04); // keep the title clear of the bands
+
+	// Rotate a quarter turn clockwise so text runs top to bottom. After this, x runs down the spine (0 to h)
+	// and y runs across it from the right edge (0) to the left edge (w).
+	ctx.save();
+	ctx.translate(w, 0);
+	ctx.rotate(Math.PI / 2);
+	ctx.fillStyle = book.textColor;
+	ctx.textBaseline = 'middle';
+
+	const across = w - 6 * scale; // usable width across the spine
+	const top = titleTop * h; // start below the top decoration
+	const bottom = (style < 0.4 || style >= 0.85 ? 0.95 : bottomY - 0.012) * h; // end above the bottom decoration
+
+	// Author's last name at the bottom end.
+	const lastName = book.author.split(' ').at(-1) ?? book.author;
+	const authorSize = Math.max(7, Math.min(10, (across / scale) * 0.45)) * scale;
+	ctx.font = `${authorSize}px Georgia, 'Times New Roman', serif`;
+	const authorLength = Math.min(ctx.measureText(lastName).width, (bottom - top) * 0.35);
+	ctx.globalAlpha = 0.85;
+	ctx.textAlign = 'right';
+	ctx.fillText(lastName, bottom, w / 2, authorLength);
+	ctx.globalAlpha = 1;
+
+	// Title (before any colon) in the space that's left: biggest font that fits in up to 3 lines.
+	const mainTitle = book.title.split(':')[0].trim();
+	const titleLength = bottom - top - authorLength - 10 * scale;
+	let size = Math.min(15 * scale, across / 1.15);
+	let lines: string[] = [];
+	for (; size >= 8 * scale; size -= 0.5 * scale) {
+		ctx.font = `bold ${size}px Georgia, 'Times New Roman', serif`;
+		lines = wrapWords(ctx, mainTitle, titleLength);
+		const fitsAcross = lines.length * size * 1.15 <= across;
+		const fitsAlong = lines.every((l) => ctx.measureText(l).width <= titleLength);
+		if (fitsAcross && fitsAlong && lines.length <= 3) break;
+	}
+	const maxLines = Math.max(1, Math.floor(across / (size * 1.15)));
+	lines = lines.slice(0, maxLines);
+	const blockWidth = lines.length * size * 1.15;
+	ctx.textAlign = 'left';
+	lines.forEach((line, i) => {
+		const y = (w - blockWidth) / 2 + size * 1.15 * (i + 0.5); // first line on the right, like the flat page
+		ctx.fillText(line, top, y, titleLength); // maxWidth squeezes anything that still doesn't fit
+	});
+	ctx.restore();
+
+	return canvas;
+}
+
+// A simple wood texture: base color plus wavy darker grain lines. Seeded so it looks the same every load.
+function drawWood(base: string, grain: string, size = 512, seed = 7) {
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = size;
+	const ctx = canvas.getContext('2d')!;
+	const random = seededRandom(seed);
+
+	ctx.fillStyle = base;
+	ctx.fillRect(0, 0, size, size);
+	ctx.strokeStyle = grain;
+	for (let i = 0; i < 70; i++) {
+		const y0 = random() * size;
+		const wavelength = 40 + random() * 30; // chosen once per line, so each grain line is a smooth wave
+		ctx.globalAlpha = 0.08 + random() * 0.18;
+		ctx.lineWidth = 0.5 + random() * 2.5;
+		ctx.beginPath();
+		for (let x = 0; x <= size; x += 8) {
+			const y = y0 + Math.sin(x / wavelength + i) * 3;
+			if (x === 0) ctx.moveTo(x, y);
+			else ctx.lineTo(x, y);
+		}
+		ctx.stroke();
+	}
+	ctx.globalAlpha = 1;
+	return canvas;
+}
+
+function canvasTexture(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer) {
+	const texture = new THREE.CanvasTexture(canvas);
+	texture.colorSpace = THREE.SRGBColorSpace;
+	texture.anisotropy = renderer.capabilities.getMaxAnisotropy(); // keeps text sharp when seen at an angle
+	return texture;
+}
+
+// ---------------------------------------------------------------------------
+// The scene
+// ---------------------------------------------------------------------------
+
+export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, books: ShelfBook[]) {
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+	renderer.shadowMap.enabled = true;
+	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.toneMapping = THREE.ACESFilmicToneMapping; // softer, film-like highlights
+	renderer.toneMappingExposure = 1.1;
+
+	const scene = new THREE.Scene();
+	scene.background = new THREE.Color('#1a110b');
+
+	const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+
+	// --- Lights: warm sky/ground fill, plus a key light (with shadows) that follows the camera down.
+	scene.add(new THREE.HemisphereLight('#ffe9cc', '#4a3020', 1.6));
+	const key = new THREE.DirectionalLight('#ffd9a8', 2.4);
+	key.castShadow = true;
+	key.shadow.mapSize.set(2048, 2048);
+	key.shadow.camera.left = -8;
+	key.shadow.camera.right = 8;
+	key.shadow.camera.top = 7;
+	key.shadow.camera.bottom = -7;
+	key.shadow.bias = -0.0005;
+	key.shadow.normalBias = 0.02;
+	scene.add(key, key.target);
+
+	// --- Lay books out in rows. Not every shelf is packed: each row gets its own fill and gap style,
+	// chosen from a seeded random sequence (so the layout is the same on every visit):
+	//   "full"   (40%): packed edge to edge
+	//   "end"    (25%): 60–95% full, gap at the right; the last book leans left onto its neighbor
+	//   "start"  (15%): 60–95% full, gap at the left; the first book leans right onto its neighbor
+	//   "middle" (20%): two groups with a gap between; the book on one or both sides of the gap leans
+	// `x` is a book's center (from the shelf's left edge), `y` its center above the board, `lean` its tilt.
+	type Placed = { book: ShelfBook; row: number; x: number; y: number; lean: number };
+	const placed: Placed[] = [];
+	const rowRandom = seededRandom(8); // seed picked because the first shelves (seen first) show a good mix of styles
+
+	const widthOf = (group: ShelfBook[]) => group.reduce((sum, b) => sum + b.width * PX + BOOK_GAP, -BOOK_GAP);
+
+	// Upright books, left to right from `start`. Returns where the last one ends.
+	const standLeftToRight = (group: ShelfBook[], row: number, start: number) => {
+		let x = start;
+		for (const book of group) {
+			const w = book.width * PX;
+			placed.push({ book, row, x: x + w / 2, y: (book.height * PX) / 2, lean: 0 });
+			x += w + BOOK_GAP;
+		}
+		return x - BOOK_GAP;
+	};
+
+	// A book tipped `angle` radians to one side, its top resting on the neighbor it leans toward.
+	// It pivots on its bottom edge on the far side: the top corner swings toward the neighbor by
+	// height × sin(angle), so the pivot sits that far away from the neighbor.
+	// `limit` is how far the book may reach on the open side; the angle shrinks if there isn't room.
+	//   leanLeft:  neighbor ends at `neighborEdge` on the left, the book reaches right toward `limit`
+	//   leanRight: neighbor starts at `neighborEdge` on the right, the book reaches left toward `limit`
+	const lean = (book: ShelfBook, row: number, side: 'left' | 'right', neighborEdge: number, wanted: number, limit: number) => {
+		const w = book.width * PX;
+		const h = book.height * PX;
+		const room = (Math.abs(limit - neighborEdge) - w) / h; // roughly: leaning pushes it away by h × sin(angle)
+		const angle = Math.min(wanted, Math.asin(Math.max(0, Math.min(1, room))));
+		const sin = Math.sin(angle);
+		const cos = Math.cos(angle);
+		const direction = side === 'left' ? 1 : -1; // mirror everything for a right lean
+		const pivot = neighborEdge + direction * h * sin;
+		placed.push({
+			book,
+			row,
+			x: pivot + direction * ((w / 2) * cos - (h / 2) * sin),
+			y: (w / 2) * sin + (h / 2) * cos,
+			lean: direction * angle, // three.js: positive z rotation tips the top to the left
+		});
+	};
+
+	// Group the books into blocks: each run of books from the same series is one block (kept together),
+	// every other book is a block of one.
+	const blocks: ShelfBook[][] = [];
+	for (const book of books) {
+		const last = blocks.at(-1);
+		if (book.series && last && last[0].series === book.series) last.push(book);
+		else blocks.push([book]);
+	}
+
+	let next = 0; // index of the next block to place
+	let row = 0;
+	while (next < blocks.length) {
+		const roll = rowRandom();
+		const mode = roll < 0.4 ? 'full' : roll < 0.65 ? 'end' : roll < 0.8 ? 'start' : 'middle';
+		const fill = mode === 'full' ? 1 : 0.6 + rowRandom() * 0.35;
+		const angle = THREE.MathUtils.degToRad(8 + rowRandom() * 7); // 8–15° lean
+
+		// Take whole blocks (a series, or a single book) until the row's share of the width is used up.
+		// A series that doesn't fit in what's left starts the next shelf instead of being split.
+		const rowBlocks: ShelfBook[][] = [];
+		let used = 0;
+		while (next < blocks.length) {
+			const block = blocks[next];
+			const w = widthOf(block) + (rowBlocks.length ? BOOK_GAP : 0);
+			if (used + w <= SHELF_WIDTH * fill || (!rowBlocks.length && w <= SHELF_WIDTH)) {
+				// Fits (or it's the first block on the shelf and fits the full width: take it even if
+				// that makes this shelf fuller than planned).
+				rowBlocks.push(block);
+				used += w;
+				next++;
+			} else if (!rowBlocks.length) {
+				// A series longer than a whole shelf: take as many books as fit, the rest go on the next shelf.
+				let count = 0;
+				while (count < block.length && widthOf(block.slice(0, count + 1)) <= SHELF_WIDTH) count++;
+				rowBlocks.push(block.slice(0, count));
+				blocks[next] = block.slice(count);
+				break;
+			} else {
+				break;
+			}
+		}
+		const rowBooks = rowBlocks.flat();
+
+		if (mode === 'full' || rowBooks.length < 4) {
+			standLeftToRight(rowBooks, row, 0);
+		} else if (mode === 'end') {
+			const end = standLeftToRight(rowBooks.slice(0, -1), row, 0);
+			lean(rowBooks.at(-1)!, row, 'left', end, angle, SHELF_WIDTH - 0.05);
+		} else if (mode === 'start') {
+			const rest = rowBooks.slice(1);
+			const restStart = SHELF_WIDTH - widthOf(rest);
+			standLeftToRight(rest, row, restStart);
+			lean(rowBooks[0], row, 'right', restStart, angle, 0.05);
+		} else {
+			// Two groups: the first from the left end, the second pushed to the right end.
+			// Which side of the gap leans: the left group's last book, the right group's first, or both.
+			// Split between blocks (never inside a series), at the boundary closest to 30–70% along.
+			const target = rowBooks.length * (0.3 + rowRandom() * 0.4);
+			let split = 0;
+			let count = 0;
+			for (const block of rowBlocks.slice(0, -1)) {
+				count += block.length;
+				if (Math.abs(count - target) < Math.abs(split - target)) split = count;
+			}
+			if (split === 0) split = Math.floor(target); // only one block on this shelf: split it after all
+			const which = rowRandom();
+			const leanFirst = which < 0.6; // 60% (incl. "both")
+			const leanSecond = which >= 0.4; // 60% (incl. "both")
+			const first = rowBooks.slice(0, split);
+			const second = rowBooks.slice(split);
+			const secondUpright = leanSecond ? second.slice(1) : second;
+			const secondStart = SHELF_WIDTH - widthOf(secondUpright);
+			const firstUpright = leanFirst ? first.slice(0, -1) : first;
+			const firstEnd = standLeftToRight(firstUpright, row, 0);
+			standLeftToRight(secondUpright, row, secondStart);
+			// Each leaning book may use up to half of the gap between the groups.
+			const middle = (firstEnd + secondStart) / 2;
+			if (leanFirst) lean(first.at(-1)!, row, 'left', firstEnd, angle, leanSecond ? middle - 0.05 : secondStart - 0.15);
+			if (leanSecond) lean(second[0], row, 'right', secondStart, angle, leanFirst ? middle + 0.05 : firstEnd + 0.15);
+		}
+		row++;
+	}
+	const rowCount = row;
+	const caseHeight = rowCount * ROW_HEIGHT + BOARD;
+	const caseTop = 0; // the bookcase hangs down from y = 0
+	const left = -SHELF_WIDTH / 2;
+
+	// --- The bookcase: back panel, two sides, top, and one board under each row.
+	const wood = new THREE.MeshStandardMaterial({
+		map: canvasTexture(drawWood('#7a4b2a', '#3b2212'), renderer),
+		roughness: 0.75,
+	});
+	// The back and sides are very tall (the whole bookcase), so their wood would be squashed if the
+	// texture were stretched over them once. Instead it repeats: about once every 3 units of height.
+	// The side panels get vertical grain (the texture turned a quarter turn), like real upright boards.
+	const tallWood = (base: string, grain: string, seed: number, vertical: boolean) => {
+		const texture = canvasTexture(drawWood(base, grain, 512, seed), renderer);
+		texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+		if (vertical) {
+			texture.center.set(0.5, 0.5);
+			texture.rotation = Math.PI / 2;
+		}
+		return texture;
+	};
+	const backWood = new THREE.MeshStandardMaterial({ map: tallWood('#5a3820', '#2a170b', 3, false), roughness: 0.9 });
+	const sideWood = new THREE.MeshStandardMaterial({ map: tallWood('#7a4b2a', '#3b2212', 11, true), roughness: 0.75 });
+	const setRepeats = () => {
+		// Set once the bookcase height is known (below).
+		backWood.map!.repeat.set(outerWidth / 4, caseHeight / 3);
+		sideWood.map!.repeat.set(caseHeight / 3, 1); // rotated, so the first number runs along the height
+	};
+	const addBox = (w: number, h: number, d: number, px: number, py: number, pz: number, material: THREE.Material) => {
+		const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+		mesh.position.set(px, py, pz);
+		mesh.castShadow = true;
+		mesh.receiveShadow = true;
+		scene.add(mesh);
+		return mesh;
+	};
+	const outerWidth = SHELF_WIDTH + 2 * SIDE;
+	setRepeats();
+	addBox(outerWidth, caseHeight + BOARD, 0.08, 0, caseTop - caseHeight / 2, -CASE_DEPTH / 2, backWood); // back
+	addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, left - SIDE / 2, caseTop - caseHeight / 2, 0, sideWood); // left side
+	addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, -left + SIDE / 2, caseTop - caseHeight / 2, 0, sideWood); // right side
+	addBox(outerWidth, BOARD * 1.5, CASE_DEPTH, 0, caseTop + BOARD * 0.75, 0, wood); // top
+	for (let r = 0; r < rowCount; r++) {
+		const boardY = caseTop - (r + 1) * ROW_HEIGHT; // board under row r
+		addBox(SHELF_WIDTH, BOARD, CASE_DEPTH, 0, boardY - BOARD / 2, 0, wood);
+	}
+
+	// --- The books. Box faces in order: +x (front cover), -x (back cover), +y (top), -y (bottom), +z (spine), -z (page edges).
+	const pages = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.95 });
+	const textureScale = Math.min(window.devicePixelRatio, 2) * 1.5; // sharp spines without huge textures
+	const bookMeshes: THREE.Mesh[] = [];
+	for (const { book, row: r, x: bx, y: by, lean } of placed) {
+		const width = book.width * PX;
+		const height = book.height * PX;
+		const depth = Math.min(1.6, height * 0.66); // books are about 2/3 as deep as they are tall
+		const coverMaterial = new THREE.MeshStandardMaterial({ color: book.color, roughness: 0.7 });
+		const spineMaterial = new THREE.MeshStandardMaterial({
+			map: canvasTexture(drawSpine(book, textureScale), renderer),
+			roughness: 0.6,
+		});
+		const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), [
+			coverMaterial,
+			coverMaterial,
+			pages,
+			pages,
+			spineMaterial,
+			pages,
+		]);
+		const boardTop = caseTop - (r + 1) * ROW_HEIGHT;
+		const restZ = CASE_DEPTH / 2 - 0.08 - depth / 2; // spines line up just behind the front edge
+		mesh.position.set(left + bx, boardTop + by, restZ);
+		mesh.rotation.z = lean; // positive = top tipped to the left
+		mesh.castShadow = true;
+		mesh.receiveShadow = true;
+		mesh.userData = { id: book.id, title: book.title, restZ, targetZ: restZ };
+		scene.add(mesh);
+		bookMeshes.push(mesh);
+	}
+
+	// --- Camera and scrolling. The camera frames the bookcase width; scrolling the page moves it down.
+	let worldPerPixel = 0.01;
+	let visibleHeight = 6;
+	function resize() {
+		const width = window.innerWidth;
+		const height = window.innerHeight;
+		renderer.setSize(width, height, false);
+		camera.aspect = width / height;
+		// Distance so the whole bookcase (plus a margin) fits across the screen.
+		const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+		const fitWidth = outerWidth + 1.2;
+		const distance = Math.max(6, fitWidth / 2 / (Math.tan(halfFov) * camera.aspect));
+		camera.position.z = CASE_DEPTH / 2 + distance;
+		visibleHeight = 2 * Math.tan(halfFov) * distance;
+		worldPerPixel = visibleHeight / height;
+		camera.updateProjectionMatrix();
+		// Make the page tall enough to scroll from the top of the bookcase to the bottom.
+		spacer.style.height = `${(caseHeight + 1.2) / worldPerPixel}px`;
+	}
+	resize();
+	window.addEventListener('resize', resize);
+
+	// --- Hover and click: a ray from the camera through the mouse finds the book under it.
+	const raycaster = new THREE.Raycaster();
+	const pointer = new THREE.Vector2(2, 2); // off-screen until the mouse moves
+	let hovered: THREE.Mesh | null = null;
+	const tilt = { x: 0, y: 0 }; // tiny camera sway toward the mouse, for a bit of life
+
+	canvas.addEventListener('pointermove', (event) => {
+		pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+		pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+	});
+	canvas.addEventListener('pointerleave', () => pointer.set(2, 2));
+	canvas.addEventListener('click', () => {
+		if (hovered) window.location.href = `/shelves/books/${hovered.userData.id}`;
+	});
+
+	function updateHover() {
+		raycaster.setFromCamera(pointer, camera);
+		const hit = raycaster.intersectObjects(bookMeshes, false)[0];
+		const next = (hit?.object as THREE.Mesh) ?? null;
+		if (next === hovered) return;
+		if (hovered) hovered.userData.targetZ = hovered.userData.restZ;
+		hovered = next;
+		if (hovered) hovered.userData.targetZ = hovered.userData.restZ + HOVER_PULL;
+		canvas.style.cursor = hovered ? 'pointer' : 'default';
+		canvas.title = hovered ? hovered.userData.title : '';
+	}
+
+	// --- Animation loop: runs every frame (~60 times a second).
+	function frame() {
+		// Camera follows the page scroll.
+		const topY = caseTop + 0.9 - visibleHeight / 2;
+		const y = topY - window.scrollY * worldPerPixel;
+		tilt.x += ((pointer.x > 1 ? 0 : pointer.x) * 0.25 - tilt.x) * 0.05;
+		tilt.y += ((pointer.y > 1 ? 0 : pointer.y) * 0.15 - tilt.y) * 0.05;
+		camera.position.x = tilt.x;
+		camera.position.y = y + tilt.y;
+		camera.lookAt(0, y, 0);
+
+		// Key light stays above-left of whatever is on screen, so shadows are always crisp.
+		key.position.set(-5, y + 6, 9);
+		key.target.position.set(0, y, 0);
+
+		// Check every frame, not just when the mouse moves: scrolling also changes what's under it.
+		updateHover();
+
+		// Ease each book toward its target position (rest, or pulled out when hovered).
+		for (const mesh of bookMeshes) {
+			const { targetZ } = mesh.userData;
+			mesh.position.z += (targetZ - mesh.position.z) * 0.18;
+		}
+
+		renderer.render(scene, camera);
+		requestAnimationFrame(frame);
+	}
+	requestAnimationFrame(frame);
+}

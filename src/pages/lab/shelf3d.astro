@@ -1,0 +1,115 @@
+---
+// Test page for the 3D bookshelf (phase 3 of the graphic bookshelf). Not linked from the site yet.
+// The page builds the book list at build time (like every other page), hands it to the browser as JSON,
+// and src/scripts/bookshelf3d.ts turns it into a Three.js scene.
+import { getCollection } from 'astro:content';
+import { spineStyle } from '../../lib/spines';
+import type { ShelfBook } from '../../scripts/bookshelf3d';
+
+const byDateRead = (await getCollection('books')).sort(
+	(a, b) => (b.data.finished?.getTime() ?? 0) - (a.data.finished?.getTime() ?? 0),
+);
+
+// Keep each series together: walk the books newest-read first, and the first time a series comes up,
+// place all of its books right there, in series order (#1, #2, #3…).
+type Book = (typeof byDateRead)[number];
+const books: Book[] = [];
+const seriesDone = new Set<string>();
+for (const book of byDateRead) {
+	const series = book.data.series;
+	if (!series) {
+		books.push(book);
+	} else if (!seriesDone.has(series)) {
+		seriesDone.add(series);
+		const wholeSeries = byDateRead
+			.filter((b) => b.data.series === series)
+			.sort((a, b) => (a.data.seriesNumber ?? 0) - (b.data.seriesNumber ?? 0));
+		books.push(...wholeSeries);
+	}
+}
+
+const shelfBooks: ShelfBook[] = books.map((book) => ({
+	id: book.id,
+	title: book.data.title,
+	author: book.data.author,
+	series: book.data.series,
+	...spineStyle(book.data),
+}));
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Bookshelf (3D test)</title>
+		<style>
+			body {
+				margin: 0;
+				background: #1a110b;
+				color: #f4efe4;
+				font-family: Georgia, 'Times New Roman', serif;
+			}
+			/* The 3D scene fills the window and stays put; the page scrolls "through" it. */
+			#scene {
+				position: fixed;
+				inset: 0;
+				width: 100vw;
+				height: 100vh;
+				display: block;
+			}
+			/* An empty, tall element that gives the page its scroll height (set by the script).
+			   pointer-events: none lets the mouse reach the 3D scene underneath. */
+			#spacer {
+				position: relative;
+				pointer-events: none;
+			}
+			.overlay {
+				position: fixed;
+				top: 1rem;
+				left: 1.5rem;
+				z-index: 1;
+			}
+			.overlay a {
+				color: inherit;
+				background: rgb(26 17 11 / 0.7);
+				padding: 0.3rem 0.6rem;
+				border-radius: 4px;
+			}
+			/* The same books as a plain list of links: read by screen readers and search engines,
+			   and shown if JavaScript is off. Hidden visually otherwise. */
+			.book-list {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+			}
+		</style>
+	</head>
+	<body>
+		<canvas id="scene" aria-hidden="true"></canvas>
+		<div id="spacer"></div>
+		<p class="overlay"><a href="/shelves">← Back to shelves</a></p>
+
+		<nav class="book-list" aria-label="Books">
+			<ul>
+				{shelfBooks.map((book) => <li><a href={`/shelves/books/${book.id}`}>{book.title}</a> by {book.author}</li>)}
+			</ul>
+		</nav>
+		<noscript><style>.book-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; }</style></noscript>
+
+		<!-- Book data for the browser script. set:html puts the JSON in as-is (no HTML escaping). -->
+		<script type="application/json" id="book-data" set:html={JSON.stringify(shelfBooks)} />
+
+		<script>
+			import { createBookshelf, type ShelfBook } from '../../scripts/bookshelf3d';
+
+			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
+			createBookshelf(
+				document.getElementById('scene') as HTMLCanvasElement,
+				document.getElementById('spacer')!,
+				books,
+			);
+		</script>
+	</body>
+</html>
