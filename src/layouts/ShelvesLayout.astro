@@ -66,6 +66,9 @@ const path = Astro.url.pathname;
 		<main>
 			<slot />
 		</main>
+		<!-- A second, optional slot for content that spans the full window width (like the 3D bookshelf).
+		     A page fills it with <Fragment slot="wide">...</Fragment>; pages that don't use it get nothing here. -->
+		<slot name="wide" />
 	</body>
 </html>
 
