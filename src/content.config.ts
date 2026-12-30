@@ -21,7 +21,8 @@ const books = defineCollection({
 		published: z.number().int().optional(), // original publication year
 		goodreadsId: z.number().int().optional(), // only on imported books; used to match files to the Goodreads export
 		summary: z.string().optional(),
-		summarySource: z.string().optional()
+		summarySource: z.string().optional(),
+		cover: z.string().optional(), // path to the image in public/, e.g. "/covers/the-will-of-the-many.jpg"
 	}),
 });
 
