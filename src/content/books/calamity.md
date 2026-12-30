@@ -11,4 +11,5 @@ published: 2016
 goodreadsId: 15704486
 summary: "David and the Reckoners must face the most powerful High Epic of all to find redemption for his closest friend, Prof."
 summarySource: "Open Library"
+cover: "/covers/calamity.jpg"
 ---

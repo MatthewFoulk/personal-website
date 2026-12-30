@@ -9,4 +9,5 @@ finished: 2021-05-18
 pages: 452
 published: 2020
 goodreadsId: 49003616
+cover: "/covers/a-beautifully-foolish-endeavor.jpg"
 ---

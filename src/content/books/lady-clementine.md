@@ -6,6 +6,7 @@ rating: 3
 pages: 322
 published: 2020
 goodreadsId: 45007887
+cover: "/covers/lady-clementine.jpg"
 ---
 
 ## Review

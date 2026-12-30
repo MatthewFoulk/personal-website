@@ -5,4 +5,5 @@ rating: 3
 pages: 256
 published: 2002
 goodreadsId: 148775
+cover: "/covers/the-day-the-world-came-to-town.jpg"
 ---

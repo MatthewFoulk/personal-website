@@ -9,4 +9,5 @@ finished: 2024-09-26
 pages: 416
 published: 2015
 goodreadsId: 15704459
+cover: "/covers/firefight.jpg"
 ---

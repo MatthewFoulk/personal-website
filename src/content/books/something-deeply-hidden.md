@@ -7,4 +7,5 @@ finished: 2022-05-09
 pages: 347
 published: 2019
 goodreadsId: 44065062
+cover: "/covers/something-deeply-hidden.jpg"
 ---

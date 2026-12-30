@@ -9,4 +9,5 @@ finished: 2023-12-04
 pages: 292
 published: 2017
 goodreadsId: 36332410
+cover: "/covers/skysworn.jpg"
 ---

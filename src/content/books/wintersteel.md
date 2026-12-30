@@ -8,6 +8,7 @@ finished: 2023-12-16
 pages: 540
 published: 2020
 goodreadsId: 55423083
+cover: "/covers/wintersteel.jpg"
 ---
 
 ## Review

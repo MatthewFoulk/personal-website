@@ -11,4 +11,5 @@ published: 1986
 goodreadsId: 7967
 summary: "Ender Wiggin, the young military genius, discovers that a second alien war is inevitable and that he must dismiss his fears to make peace with humanity's strange new brothers."
 summarySource: "Open Library"
+cover: "/covers/speaker-for-the-dead.jpg"
 ---

@@ -9,6 +9,7 @@ finished: 2023-01-01
 pages: 171
 published: 2020
 goodreadsId: 54511226
+cover: "/covers/dawnshard.jpg"
 ---
 
 ## Review

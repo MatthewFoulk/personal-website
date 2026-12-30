@@ -7,4 +7,5 @@ isbn: "9780061974618"
 pages: 416
 published: 2013
 goodreadsId: 15861491
+cover: "/covers/the-fall-of-five.jpg"
 ---
