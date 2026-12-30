@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { hashOf } from '../lib/spines';
+import { createBookOpener, preloadCover, type BookMeshData } from './openBook';
 
 // Repeatable "random" numbers between 0 and 1: the same seed always gives the same sequence,
 // so the shelf looks identical on every visit.
@@ -27,6 +28,15 @@ export type ShelfBook = {
 	height: number; // spine height in px
 	color: string; // spine color (hex or hsl)
 	textColor: string;
+	// Details shown when the book is opened (phase 4):
+	cover?: string;
+	seriesNumber?: number;
+	rating?: number;
+	finished?: string; // "2026-10-26"
+	pages?: number;
+	published?: number;
+	summary?: string;
+	review?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -196,7 +206,7 @@ function canvasTexture(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer)
 // The scene
 // ---------------------------------------------------------------------------
 
-export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, books: ShelfBook[]) {
+export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, panel: HTMLElement, books: ShelfBook[]) {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
@@ -409,10 +419,8 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		const height = book.height * PX;
 		const depth = Math.min(1.6, height * 0.66); // books are about 2/3 as deep as they are tall
 		const coverMaterial = new THREE.MeshStandardMaterial({ color: book.color, roughness: 0.7 });
-		const spineMaterial = new THREE.MeshStandardMaterial({
-			map: canvasTexture(drawSpine(book, textureScale), renderer),
-			roughness: 0.6,
-		});
+		const spineTexture = canvasTexture(drawSpine(book, textureScale), renderer);
+		const spineMaterial = new THREE.MeshStandardMaterial({ map: spineTexture, roughness: 0.6 });
 		const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), [
 			coverMaterial,
 			coverMaterial,
@@ -427,7 +435,9 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		mesh.rotation.z = lean; // positive = top tipped to the left
 		mesh.castShadow = true;
 		mesh.receiveShadow = true;
-		mesh.userData = { id: book.id, title: book.title, restZ, targetZ: restZ };
+		// Everything the opener needs to rebuild this book as an openable one (see openBook.ts).
+		const data: BookMeshData = { book, width, height, depth, spineTexture, restZ, targetZ: restZ };
+		mesh.userData = data;
 		scene.add(mesh);
 		bookMeshes.push(mesh);
 	}
@@ -465,8 +475,12 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
 	});
 	canvas.addEventListener('pointerleave', () => pointer.set(2, 2));
+	// Clicking a book opens it; clicking anywhere on the dimmed shelf while a book is open closes it.
+	const opener = createBookOpener({ scene, camera, panel, frontOfShelf: CASE_DEPTH / 2 });
+	let viewY = 0; // the height the camera is looking at (updated every frame)
 	canvas.addEventListener('click', () => {
-		if (hovered) window.location.href = `/shelves/books/${hovered.userData.id}`;
+		if (opener.isActive()) opener.close();
+		else if (hovered) opener.open(hovered, viewY);
 	});
 
 	function updateHover() {
@@ -476,9 +490,12 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		if (next === hovered) return;
 		if (hovered) hovered.userData.targetZ = hovered.userData.restZ;
 		hovered = next;
-		if (hovered) hovered.userData.targetZ = hovered.userData.restZ + HOVER_PULL;
+		if (hovered) {
+			hovered.userData.targetZ = hovered.userData.restZ + HOVER_PULL;
+			preloadCover(hovered.userData.book); // so the cover is ready if it's clicked
+		}
 		canvas.style.cursor = hovered ? 'pointer' : 'default';
-		canvas.title = hovered ? hovered.userData.title : '';
+		canvas.title = hovered ? hovered.userData.book.title : '';
 	}
 
 	// --- Animation loop: runs every frame (~60 times a second).
@@ -486,8 +503,11 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		// Camera follows the page scroll.
 		const topY = caseTop + 0.9 - visibleHeight / 2;
 		const y = topY - window.scrollY * worldPerPixel;
-		tilt.x += ((pointer.x > 1 ? 0 : pointer.x) * 0.25 - tilt.x) * 0.05;
-		tilt.y += ((pointer.y > 1 ? 0 : pointer.y) * 0.15 - tilt.y) * 0.05;
+		viewY = y;
+		// The camera sways toward the mouse, except while a book is open (then it holds still).
+		const swaying = !opener.isActive() && pointer.x <= 1;
+		tilt.x += ((swaying ? pointer.x : 0) * 0.25 - tilt.x) * 0.05;
+		tilt.y += ((swaying ? pointer.y : 0) * 0.15 - tilt.y) * 0.05;
 		camera.position.x = tilt.x;
 		camera.position.y = y + tilt.y;
 		camera.lookAt(0, y, 0);
@@ -497,7 +517,16 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		key.target.position.set(0, y, 0);
 
 		// Check every frame, not just when the mouse moves: scrolling also changes what's under it.
-		updateHover();
+		// While a book is open, nothing on the shelf reacts to the mouse.
+		if (opener.isActive()) {
+			if (hovered) hovered.userData.targetZ = hovered.userData.restZ;
+			hovered = null;
+			canvas.style.cursor = 'pointer';
+			canvas.title = '';
+		} else {
+			updateHover();
+		}
+		opener.update(); // keep the details panel lined up with the open book
 
 		// Ease each book toward its target position (rest, or pulled out when hovered).
 		for (const mesh of bookMeshes) {
@@ -509,4 +538,12 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		requestAnimationFrame(frame);
 	}
 	requestAnimationFrame(frame);
+
+	return {
+		// Open a book by its id (used by the ?open= testing aid).
+		openById(id: string) {
+			const mesh = bookMeshes.find((m) => (m.userData as BookMeshData).book.id === id);
+			if (mesh) opener.open(mesh, viewY);
+		},
+	};
 }
