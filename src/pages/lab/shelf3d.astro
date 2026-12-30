@@ -34,6 +34,16 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 	author: book.data.author,
 	series: book.data.series,
 	...spineStyle(book.data),
+	// Shown when the book is opened:
+	cover: book.data.cover,
+	seriesNumber: book.data.seriesNumber,
+	rating: book.data.rating,
+	finished: book.data.finished?.toISOString().slice(0, 10), // "2026-10-26"
+	pages: book.data.pages,
+	published: book.data.published,
+	summary: book.data.summary,
+	// The Markdown body is the review; drop its "## Review" heading, keep the text.
+	review: book.body?.replace(/^##\s*Review\s*/m, '').trim() || undefined,
 }));
 ---
 
@@ -42,7 +52,9 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width" />
 		<title>Bookshelf (3D test)</title>
-		<style>
+		<!-- is:global: Astro normally scopes a page's styles to the elements written in this file. The book
+		     details are created later by the script, so these styles must apply page-wide to reach them. -->
+		<style is:global>
 			body {
 				margin: 0;
 				background: #1a110b;
@@ -75,6 +87,97 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 				padding: 0.3rem 0.6rem;
 				border-radius: 4px;
 			}
+			/* The details laid over an open book's two pages. The script sets its position and size every
+			   frame to match the 3D spread, and its font size so the text scales with the book. */
+			#book-panel {
+				position: fixed;
+				z-index: 2;
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				color: #2b2118;
+				pointer-events: auto;
+			}
+			#book-panel[hidden] {
+				display: none;
+			}
+			.page-left,
+			.page-right {
+				padding: 9% 9% 8%;
+				overflow-y: auto; /* long summaries scroll inside the page */
+				line-height: 1.45;
+			}
+			/* A soft shadow toward the spine on each page, so the flat pages look like they curve into the binding. */
+			.page-left {
+				background: linear-gradient(to right, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
+			}
+			.page-right {
+				background: linear-gradient(to left, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
+			}
+			.page-left {
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				text-align: center;
+			}
+			.book-title {
+				font-size: 2em;
+				line-height: 1.15;
+				margin: 0 0 0.4em;
+			}
+			.book-series {
+				font-style: italic;
+				margin: 0 0 0.3em;
+			}
+			.book-author {
+				margin: 0 0 1.5em;
+			}
+			.book-facts {
+				list-style: none;
+				padding: 0;
+				margin: 0 auto;
+				text-align: left;
+			}
+			.book-facts li {
+				display: flex;
+				justify-content: space-between;
+				gap: 1.5em;
+				padding: 0.3em 0;
+				border-bottom: 1px dotted rgb(0 0 0 / 0.2);
+			}
+			.fact-label {
+				color: #7a6a58;
+			}
+			.page-right h3 {
+				font-size: 1.15em;
+				margin: 0 0 0.5em;
+			}
+			.page-right h3:not(:first-child) {
+				margin-top: 1.2em;
+			}
+			.page-right p {
+				margin: 0 0 0.8em;
+			}
+			.full-page {
+				display: inline-block;
+				margin-top: 0.5em;
+				color: #7a3b1c;
+			}
+			.close {
+				position: absolute;
+				top: 0.6em;
+				right: 0.6em;
+				width: 2em;
+				height: 2em;
+				border: none;
+				border-radius: 50%;
+				background: rgb(0 0 0 / 0.08);
+				color: #2b2118;
+				font-size: 1.1em;
+				cursor: pointer;
+			}
+			.close:hover {
+				background: rgb(0 0 0 / 0.16);
+			}
 			/* The same books as a plain list of links: read by screen readers and search engines,
 			   and shown if JavaScript is off. Hidden visually otherwise. */
 			.book-list {
@@ -91,6 +194,13 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 		<div id="spacer"></div>
 		<p class="overlay"><a href="/shelves">← Back to shelves</a></p>
 
+		<!-- Filled in and positioned by src/scripts/openBook.ts when a book is opened. -->
+		<div id="book-panel" role="dialog" aria-label="Book details" hidden>
+			<div class="page-left"></div>
+			<div class="page-right"></div>
+			<button class="close" type="button" aria-label="Close book (Escape)">✕</button>
+		</div>
+
 		<nav class="book-list" aria-label="Books">
 			<ul>
 				{shelfBooks.map((book) => <li><a href={`/shelves/books/${book.id}`}>{book.title}</a> by {book.author}</li>)}
@@ -98,18 +208,29 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 		</nav>
 		<noscript><style>.book-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; }</style></noscript>
 
-		<!-- Book data for the browser script. set:html puts the JSON in as-is (no HTML escaping). -->
-		<script type="application/json" id="book-data" set:html={JSON.stringify(shelfBooks)} />
+		<!-- Book data for the browser script. set:html puts the JSON in as-is (no HTML escaping), so every "<"
+		     is written as \u003c: a summary containing "</script>" can't end this tag early. -->
+		<script type="application/json" id="book-data" set:html={JSON.stringify(shelfBooks).replace(/</g, '\\u003c')} />
 
 		<script>
+			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../scripts/bookshelf3d';
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
-			createBookshelf(
+			const shelf = createBookshelf(
 				document.getElementById('scene') as HTMLCanvasElement,
 				document.getElementById('spacer')!,
+				document.getElementById('book-panel')!,
 				books,
 			);
+			// Testing aid: /lab/shelf3d?open=<book id> opens that book right away.
+			// It also turns off GSAP's "lag smoothing" (which slows animations when frames are very slow),
+			// so screenshots taken with slow software rendering still show the animation finished.
+			const openId = new URLSearchParams(location.search).get('open');
+			if (openId) {
+				gsap.ticker.lagSmoothing(0);
+				setTimeout(() => shelf.openById(openId), 300);
+			}
 		</script>
 	</body>
 </html>
