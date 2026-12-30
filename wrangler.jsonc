@@ -1,0 +1,10 @@
+// Cloudflare deploy settings. The site is plain static files (what `npm run build` puts in dist/),
+// so Cloudflare only needs to know where they are. No server code.
+{
+	// Must match the Worker's name in the Cloudflare dashboard.
+	"name": "personal-website",
+	"compatibility_date": "2026-12-17",
+	"assets": {
+		"directory": "./dist"
+	}
+}
