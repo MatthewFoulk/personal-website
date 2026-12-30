@@ -1,11 +1,14 @@
 ---
-// The shared layout for every shelves page: the <head>, the theme (colors and fonts), and the header.
+// The shared layout for every shelves page: the <head>, the theme (colors and fonts), the header and the tabs.
 // A page uses it like this, and its own content appears where <slot /> is:
 //   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
 interface Props {
 	title: string;
 }
 const { title } = Astro.props;
+
+// The current address (e.g. "/shelves/books"), used to mark which tab is selected.
+const path = Astro.url.pathname;
 ---
 
 <html lang="en">
@@ -39,19 +42,6 @@ const { title } = Astro.props;
 			a {
 				color: var(--accent);
 			}
-			.site-header {
-				display: flex;
-				gap: 1.5rem;
-				padding: 1rem 1.5rem;
-				border-bottom: 1px solid var(--wood);
-			}
-			.site-header a {
-				color: var(--paper);
-				text-decoration: none;
-			}
-			.site-header a:hover {
-				color: var(--accent);
-			}
 			main {
 				max-width: 1000px;
 				margin: 0 auto;
@@ -64,8 +54,56 @@ const { title } = Astro.props;
 			<a href="/">Home</a>
 			<a href="/shelves">Shelves</a>
 		</header>
+
+		<!-- Tabs: one page per shelf. aria-current="page" marks the tab for the page you're on
+		     (screen readers announce it, and the CSS below highlights it). -->
+		<nav class="tabs" aria-label="Shelves">
+			<a href="/shelves/books" aria-current={path.startsWith('/shelves/books') ? 'page' : undefined}>Books</a>
+			<a href="/shelves/movies" aria-current={path.startsWith('/shelves/movies') ? 'page' : undefined}>Movies</a>
+			<a href="/shelves/games" aria-current={path.startsWith('/shelves/games') ? 'page' : undefined}>Games</a>
+		</nav>
+
 		<main>
 			<slot />
 		</main>
 	</body>
 </html>
+
+<!-- Scoped (no is:global): these only affect the header and tabs written in this file. -->
+<style>
+	.site-header {
+		display: flex;
+		gap: 1.5rem;
+		padding: 1rem 1.5rem;
+		border-bottom: 1px solid var(--wood);
+	}
+	.site-header a {
+		color: var(--paper);
+		text-decoration: none;
+	}
+	.site-header a:hover {
+		color: var(--accent);
+	}
+
+	.tabs {
+		display: flex;
+		gap: 0.25rem;
+		max-width: 1000px; /* lines up with <main> below */
+		margin: 0 auto;
+		padding: 1rem 1.5rem 0;
+		border-bottom: 1px solid var(--wood);
+	}
+	.tabs a {
+		padding: 0.5rem 1rem;
+		color: var(--muted);
+		text-decoration: none;
+		border-bottom: 3px solid transparent; /* every tab has the border, so they're all the same height */
+	}
+	.tabs a:hover {
+		color: var(--paper);
+	}
+	.tabs a[aria-current='page'] {
+		color: var(--paper);
+		border-bottom-color: var(--accent);
+	}
+</style>

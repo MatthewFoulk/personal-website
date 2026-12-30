@@ -11,20 +11,12 @@ const readInYear = stats.readInYear(books);
 const ratingsBreakdown = stats.ratingBreakdown(books);
 const topAuthors = stats.topAuthors(books);
 const mostRecent = stats.mostRecent(books);
-const { longest, shortest } = stats.longestAndShortest(books);
 const thisYear = new Date().getFullYear();
 ---
 
 <ShelvesLayout title="Shelves">
 	<h1>Shelves</h1>
 	<p class="intro">What I've been reading, watching and playing.</p>
-
-	<!-- Plain "tabs": links that jump to each section of this page. -->
-	<nav class="section-nav">
-		<a href="#books">Books</a>
-		<a href="#movies">Movies</a>
-		<a href="#games">Games</a>
-	</nav>
 
 	<section id="books">
 		<div class="section-heading">
@@ -49,14 +41,6 @@ const thisYear = new Date().getFullYear();
 			<div class="stat">
 				<a class="stat-title" href={`/shelves/books/${mostRecent.id}`}>{mostRecent.data.title}</a>
 				<span class="stat-label">most recent read</span>
-			</div>
-			<div class="stat">
-				<a class="stat-title" href={`/shelves/books/${longest.id}`}>{longest.data.title}</a>
-				<span class="stat-label">longest · {longest.data.pages} pages</span>
-			</div>
-			<div class="stat">
-				<a class="stat-title" href={`/shelves/books/${shortest.id}`}>{shortest.data.title}</a>
-				<span class="stat-label">shortest · {shortest.data.pages} pages</span>
 			</div>
 		</div>
 
@@ -109,11 +93,6 @@ const thisYear = new Date().getFullYear();
 		color: var(--muted);
 		margin-top: 0;
 	}
-	.section-nav {
-		display: flex;
-		gap: 1.25rem;
-		margin: 1.5rem 0 2.5rem;
-	}
 	section {
 		margin-bottom: 3rem;
 	}
@@ -124,10 +103,10 @@ const thisYear = new Date().getFullYear();
 		gap: 1rem;
 	}
 
-	/* The stat cards: as many per row as fit, each at least 260px wide (3 per row on a laptop, 1 on a phone). */
+	/* The stat cards: as many per row as fit, each at least 200px wide (4 per row on a laptop, 1 on a phone). */
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 		gap: 1rem;
 	}
 	.stat,

@@ -76,14 +76,6 @@ export function topAuthors(books: Book[], limit = 5) {
 		.slice(0, limit);
 }
 
-// The book with the most pages and the one with the fewest: { longest: Book, shortest: Book }
-export function longestAndShortest(books: Book[]) {
-	const longest = books.reduce((best, book) => ((book.data.pages ?? 0) > (best.data.pages ?? 0)) ? book : best);
-
-	const shortest = books.reduce((best, book) => ((book.data.pages ?? Infinity) < (best.data.pages ?? Infinity)) ? book : best);
-	return {'longest': longest, 'shortest': shortest};
-}
-
 // How many books I finished in a given year (this year, unless another is passed in).
 export function readInYear(books: Book[], year = new Date().getFullYear()) {
 	return books.filter((book) => book.data.finished?.getUTCFullYear() === year).length;
