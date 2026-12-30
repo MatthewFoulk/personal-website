@@ -1,0 +1,71 @@
+---
+// The shared layout for every shelves page: the <head>, the theme (colors and fonts), and the header.
+// A page uses it like this, and its own content appears where <slot /> is:
+//   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
+interface Props {
+	title: string;
+}
+const { title } = Astro.props;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{title}</title>
+		<!-- is:global: these styles apply to every page that uses this layout, not just this file. -->
+		<style is:global>
+			/* The shelves theme: colors taken from the 3D bookshelf. Used as var(--name). */
+			:root {
+				--wood-dark: #1a110b; /* page background (same as the 3D scene) */
+				--wood: #3b2212; /* cards, panels */
+				--wood-light: #7a4b2a; /* borders, chart bars */
+				--paper: #f3ead8; /* main text on dark (the book pages' color) */
+				--ink: #2b2118; /* text on paper */
+				--muted: #bfae98; /* secondary text */
+				--accent: #c98a4b; /* links, highlights */
+				--font: Georgia, 'Times New Roman', serif;
+			}
+			body {
+				margin: 0;
+				background: var(--wood-dark);
+				color: var(--paper);
+				font-family: var(--font);
+				line-height: 1.5;
+			}
+			a {
+				color: var(--accent);
+			}
+			.site-header {
+				display: flex;
+				gap: 1.5rem;
+				padding: 1rem 1.5rem;
+				border-bottom: 1px solid var(--wood);
+			}
+			.site-header a {
+				color: var(--paper);
+				text-decoration: none;
+			}
+			.site-header a:hover {
+				color: var(--accent);
+			}
+			main {
+				max-width: 1000px;
+				margin: 0 auto;
+				padding: 2rem 1.5rem 4rem;
+			}
+		</style>
+	</head>
+	<body>
+		<header class="site-header">
+			<a href="/">Home</a>
+			<a href="/shelves">Shelves</a>
+		</header>
+		<main>
+			<slot />
+		</main>
+	</body>
+</html>
