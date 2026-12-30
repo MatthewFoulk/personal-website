@@ -1,0 +1,239 @@
+---
+// Test page for the bookshelf spines (phase 2 of the graphic bookshelf). Not linked from the site yet.
+// Each book is a spine: color from its cover (spineColor), width from its page count,
+// a small stable height variation, and the title written sideways.
+import { getCollection } from 'astro:content';
+
+const books = (await getCollection('books')).sort(
+	(a, b) => (b.data.finished?.getTime() ?? 0) - (a.data.finished?.getTime() ?? 0),
+);
+
+// A stable number from a string: the same title always gives the same number.
+// Used so heights (and colors for books with no cover) don't change on every build.
+function hashOf(text: string) {
+	let hash = 0;
+	for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; // >>> 0 keeps it a positive whole number
+	return hash;
+}
+
+// Pick dark or light text, whichever is readable on the spine color.
+function textColorOn(hex: string) {
+	const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+	const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255; // how bright it looks to the eye
+	return brightness > 0.6 ? '#1d1a16' : '#f4efe4';
+}
+
+// Books with no cover get a muted color chosen from the title.
+const fallbackColor = (title: string) => {
+	const hue = hashOf(title) % 360;
+	return `hsl(${hue} 35% 32%)`;
+};
+
+// Rough width of text in pixels: on average a character is about 0.6 × the font size wide (bold serif; estimated on the safe side).
+// Good enough to choose a font size; anything that still doesn't fit is cut off with "…".
+const textLength = (text: string, fontSize: number) => text.length * fontSize * 0.6;
+const lineHeight = 1.15; // each line of sideways text takes 1.15 × font size of spine width
+const padding = 30; // top + bottom padding inside the spine, plus the gap between title and author
+
+// Work out how the text fits on one spine. Sideways text runs down the spine's height,
+// and extra lines stack across its width, so a thick spine can fit 2–3 lines of title.
+function layoutSpine(title: string, author: string, width: number, height: number) {
+	const [mainTitle, ...rest] = title.split(':'); // "Sapiens: A Brief History..." -> "Sapiens" + subtitle
+	const subtitle = rest.join(':').trim();
+	const lastName = author.split(' ').at(-1) ?? author;
+	const usableWidth = width - 6;
+
+	// Author: up to 10px, smaller on thin spines; gets the room it needs, but at most 35% of the height.
+	const authorSize = Math.max(7, Math.min(10, usableWidth * 0.45));
+	const authorLength = Math.min(textLength(lastName, authorSize), height * 0.35);
+	const titleLength = height - padding - authorLength; // what's left for the title
+
+	// Title: try the biggest font first, shrinking until the title fits in the lines the width allows.
+	let titleSize = 8;
+	let titleLines = 1;
+	for (let size = Math.min(15, usableWidth / lineHeight); size >= 8; size -= 0.5) {
+		const linesAvailable = Math.max(1, Math.floor(usableWidth / (size * lineHeight)));
+		const linesNeeded = Math.ceil(textLength(mainTitle.trim(), size) / titleLength);
+		if (linesNeeded <= Math.min(linesAvailable, 3)) {
+			titleSize = size;
+			titleLines = linesNeeded;
+			break;
+		}
+		titleLines = linesAvailable; // nothing fit: smallest size, as many lines as fit, then "…"
+	}
+
+	// Subtitle: smaller, one line, only if there's a spare line's worth of width left over.
+	const subtitleSize = Math.max(7, titleSize * 0.7);
+	const spareWidth = usableWidth - titleLines * titleSize * lineHeight;
+	const showSubtitle = subtitle !== '' && spareWidth >= subtitleSize * lineHeight;
+
+	// Let the title use every line the spine has room for (up to 3), not just the lines we estimated:
+	// the estimate is approximate, and a word that spills onto an extra line should still show.
+	// If a subtitle is showing, keep one line free for it.
+	const linesThatFit = Math.max(1, Math.floor(usableWidth / (titleSize * lineHeight)));
+	const maxTitleLines = Math.min(3, showSubtitle ? Math.max(titleLines, linesThatFit - 1) : linesThatFit);
+
+	return {
+		mainTitle: mainTitle.trim(),
+		subtitle: showSubtitle ? subtitle : '',
+		lastName,
+		titleSize,
+		titleLines: maxTitleLines,
+		subtitleSize,
+		authorSize,
+		titleLength,
+	};
+}
+
+const spines = books.map((book) => {
+	const { title, author, pages, spineColor } = book.data;
+	const hash = hashOf(title);
+	const width = Math.min(80, Math.max(18, 14 + (pages ?? 300) * 0.05)); // 21 pages -> 18px, 640 -> 46px, 1344 -> 80px
+	const height = 200 + (hash % 56); // 200–255px
+	return {
+		id: book.id,
+		title,
+		author,
+		color: spineColor ?? fallbackColor(title),
+		textColor: spineColor ? textColorOn(spineColor) : '#f4efe4',
+		width,
+		height,
+		...layoutSpine(title, author, width, height),
+	};
+});
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Spines test</title>
+		<style>
+			body {
+				margin: 0;
+				background: #1f150e;
+				font-family: Georgia, 'Times New Roman', serif;
+				color: #f4efe4;
+			}
+			header {
+				padding: 1rem 2rem;
+			}
+			/* The bookcase. Every row is exactly 290px tall; the repeating background draws a wooden
+			   ledge at the bottom of each row, so wrapped rows of books each sit on a shelf. */
+			.bookcase {
+				display: flex;
+				flex-wrap: wrap;
+				align-content: flex-start;
+				/* Fixed size range: never wider than 1100px (centered), never narrower than 640px
+				   (smaller screens scroll sideways for now; phones get their own design later). */
+				max-width: 1100px;
+				min-width: 640px;
+				margin: 0 auto 2rem;
+				padding: 0 1rem;
+				border: 14px solid #5a3a22;
+				background: repeating-linear-gradient(
+					to bottom,
+					#2b1c12 0 276px,
+					#8a5a35 276px 280px,
+					#6e4529 280px 290px
+				);
+			}
+			.slot {
+				height: 290px;
+				padding-bottom: 14px; /* sit on top of the ledge */
+				box-sizing: border-box;
+				display: flex;
+				align-items: flex-end;
+				margin-right: 2px;
+			}
+			.spine {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: space-between;
+				box-sizing: border-box;
+				padding: 14px 0 10px;
+				border-radius: 3px 3px 1px 1px;
+				text-decoration: none;
+				overflow: hidden;
+				/* Shading makes the flat box look round: darker edges, a soft highlight left of center. */
+				background-image: linear-gradient(
+					90deg,
+					rgb(0 0 0 / 0.35) 0%,
+					rgb(255 255 255 / 0.12) 25%,
+					rgb(255 255 255 / 0) 55%,
+					rgb(0 0 0 / 0.3) 100%
+				);
+				box-shadow: inset 0 6px 0 -3px rgb(255 255 255 / 0.15), 0 0 2px rgb(0 0 0 / 0.6);
+				transition: transform 0.15s ease;
+			}
+			.spine:hover,
+			.spine:focus-visible {
+				transform: translateY(-10px);
+			}
+			.titles {
+				display: flex;
+				flex-direction: row-reverse; /* sideways text reads right to left across the spine */
+				align-items: flex-start;
+				justify-content: center;
+				overflow: hidden;
+				min-height: 0;
+			}
+			.title,
+			.subtitle,
+			.author {
+				writing-mode: vertical-rl; /* text runs top to bottom, like a real spine */
+				text-orientation: sideways; /* turn every character, punctuation too, so "Ender's" has no gap */
+				line-height: 1.15;
+				overflow: hidden;
+			}
+			.title {
+				font-weight: bold;
+				letter-spacing: 0.01em;
+				/* Wraps onto at most N lines (set per spine): each line of sideways text is
+				   1.15 × font size wide, so cap the width at N of them and hide the rest. */
+				max-width: calc(var(--lines) * 1.15em);
+				max-height: 100%;
+				overflow-wrap: anywhere;
+			}
+			.subtitle,
+			.author {
+				white-space: nowrap;
+				text-overflow: ellipsis;
+			}
+			.subtitle {
+				font-style: italic;
+				opacity: 0.85;
+			}
+			.author {
+				opacity: 0.8;
+				flex-shrink: 0;
+				max-height: 35%;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<p><a href="/shelves" style="color: inherit">← Back to shelves</a></p>
+			<h1>Spines test ({spines.length} books)</h1>
+		</header>
+		<div class="bookcase">
+			{spines.map((spine) => (
+				<div class="slot">
+					<a
+						class="spine"
+						href={`/shelves/books/${spine.id}`}
+						title={`${spine.title} — ${spine.author}`}
+						style={`width:${spine.width}px; height:${spine.height}px; background-color:${spine.color}; color:${spine.textColor}`}
+					>
+						<span class="titles" style={`height:${spine.titleLength}px`}>
+							<span class="title" style={`font-size:${spine.titleSize}px; --lines:${spine.titleLines}`}>{spine.mainTitle}</span>
+							{spine.subtitle && <span class="subtitle" style={`font-size:${spine.subtitleSize}px`}>{spine.subtitle}</span>}
+						</span>
+						<span class="author" style={`font-size:${spine.authorSize}px`}>{spine.lastName}</span>
+					</a>
+				</div>
+			))}
+		</div>
+	</body>
+</html>
