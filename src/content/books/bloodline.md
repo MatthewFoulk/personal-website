@@ -10,4 +10,5 @@ pages: 378
 published: 2021
 goodreadsId: 55595995
 cover: "/covers/bloodline.jpg"
+spineColor: "#2a2932"
 ---

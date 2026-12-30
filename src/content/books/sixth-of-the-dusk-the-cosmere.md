@@ -8,4 +8,5 @@ pages: 66
 published: 2014
 goodreadsId: 23397921
 cover: "/covers/sixth-of-the-dusk-the-cosmere.jpg"
+spineColor: "#273b46"
 ---

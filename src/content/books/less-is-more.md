@@ -8,4 +8,5 @@ pages: 336
 published: 2020
 goodreadsId: 53328332
 cover: "/covers/less-is-more.jpg"
+spineColor: "#02e202"
 ---

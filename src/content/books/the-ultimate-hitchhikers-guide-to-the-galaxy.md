@@ -10,4 +10,5 @@ goodreadsId: 13
 summary: "This is the collection of all five of the books in Douglas Adams' famous galaxy exploring trilogy.  It follows Arthur Dent and his friends as they travel around the Milky Way meeting strange new cultures and having many entertaining adventures in the search for the meaning of life."
 summarySource: "Open Library"
 cover: "/covers/the-ultimate-hitchhikers-guide-to-the-galaxy.jpg"
+spineColor: "#2c2d32"
 ---

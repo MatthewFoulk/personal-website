@@ -10,4 +10,5 @@ pages: 416
 published: 2015
 goodreadsId: 15704459
 cover: "/covers/firefight.jpg"
+spineColor: "#4f3329"
 ---

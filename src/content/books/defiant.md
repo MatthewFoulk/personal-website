@@ -10,4 +10,5 @@ pages: 420
 published: 2023
 goodreadsId: 43606308
 cover: "/covers/defiant.jpg"
+spineColor: "#d16e34"
 ---

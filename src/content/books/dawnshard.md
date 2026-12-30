@@ -10,6 +10,7 @@ pages: 171
 published: 2020
 goodreadsId: 54511226
 cover: "/covers/dawnshard.jpg"
+spineColor: "#040b11"
 ---
 
 ## Review

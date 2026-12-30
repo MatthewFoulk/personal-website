@@ -10,4 +10,5 @@ goodreadsId: 11946245
 summary: "One last chance ... for Max, Fang, and Dylan ... before it all ends. \"Nevermore\" is one last incredible, explosive adventure with an astonishing ending that no one could have seen coming."
 summarySource: "Open Library"
 cover: "/covers/nevermore.jpg"
+spineColor: "#101014"
 ---
