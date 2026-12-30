@@ -8,4 +8,5 @@ pages: 306
 published: 2009
 goodreadsId: 7629307
 cover: "/covers/visual-group-theory-maa-problem-book-series.jpg"
+spineColor: "#ffffff"
 ---

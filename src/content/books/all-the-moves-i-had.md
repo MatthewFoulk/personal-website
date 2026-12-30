@@ -7,4 +7,5 @@ finished: 2025-07-05
 pages: 248
 goodreadsId: 28646702
 cover: "/covers/all-the-moves-i-had.jpg"
+spineColor: "#e9e7d4"
 ---

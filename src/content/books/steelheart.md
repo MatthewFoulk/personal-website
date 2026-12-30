@@ -12,4 +12,5 @@ goodreadsId: 17182126
 summary: "There are no heroes, only villains.  My father believed that a hero was going to step in, and he died for that belief.  Steelheart killed him for seeing that he had a weakness, and no one knows I saw.  Now I've spent years getting their weaknesses, and plotting my revenge."
 summarySource: "Open Library"
 cover: "/covers/steelheart.jpg"
+spineColor: "#91b1ce"
 ---

@@ -11,4 +11,5 @@ goodreadsId: 8694
 summary: "Life, the Universe and Everything is the third book in the five-volume Hitchhiker's Guide to the Galaxy science fiction \"trilogy\" by British writer Douglas Adams. The title refers to the Answer to Life, the Universe, and Everything."
 summarySource: "Open Library"
 cover: "/covers/life-the-universe-and-everything.jpg"
+spineColor: "#8e4750"
 ---

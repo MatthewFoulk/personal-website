@@ -10,4 +10,5 @@ pages: 294
 published: 2016
 goodreadsId: 30558257
 cover: "/covers/unsouled.jpg"
+spineColor: "#702e2a"
 ---

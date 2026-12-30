@@ -10,4 +10,5 @@ goodreadsId: 16043804
 summary: "Thieving assassin Royce Melborn and warrior Hadrian Blackwater are forced to work together to steal a treasure that no one can reach in the Crown Tower, an impregnable fortress that houses the realm's most prized possessions."
 summarySource: "Open Library"
 cover: "/covers/the-crown-tower.jpg"
+spineColor: "#887450"
 ---

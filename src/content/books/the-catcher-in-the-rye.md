@@ -9,4 +9,5 @@ goodreadsId: 5107
 summary: "Story of Holden Caufield with his idiosyncrasies, penetrating insight, confusion, sensitivity and negativism. Holden, knowing he is to be expelled from school, decides to leave early. He spends three days in New York City and tells the story of what he did and suffered there."
 summarySource: "Open Library"
 cover: "/covers/the-catcher-in-the-rye.jpg"
+spineColor: "#ad1905"
 ---

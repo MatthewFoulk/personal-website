@@ -12,4 +12,5 @@ goodreadsId: 60531416
 summary: "Yumi comes from a land of gardens, meditation, and spirits, while Painter lives in a world of darkness, technology, and nightmares. When their lives suddenly become intertwined in strange ways, can they put aside their differences and work together to uncover the mysteries of their situation and save each other’s communities from certain disaster?"
 summarySource: "Open Library"
 cover: "/covers/yumi-and-the-nightmare-painter.jpg"
+spineColor: "#14354d"
 ---

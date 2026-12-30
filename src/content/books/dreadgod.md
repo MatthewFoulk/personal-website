@@ -10,4 +10,5 @@ pages: 464
 published: 2022
 goodreadsId: 59515764
 cover: "/covers/dreadgod.jpg"
+spineColor: "#3b4b65"
 ---

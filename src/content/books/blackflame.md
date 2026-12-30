@@ -10,4 +10,5 @@ pages: 370
 published: 2017
 goodreadsId: 35023786
 cover: "/covers/blackflame.jpg"
+spineColor: "#6f2828"
 ---
