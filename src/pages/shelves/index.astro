@@ -28,6 +28,7 @@ const books = (await getCollection('books')).sort(
 
 		<section id="books">
 			<h2>Books</h2>
+			<p><a href="/shelves/books">Browse the bookshelf →</a></p>
 			<ul>
 				{books.map((book) => (
 					<li>

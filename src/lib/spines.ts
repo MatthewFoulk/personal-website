@@ -1,4 +1,4 @@
-// Spine size and color rules, shared by the flat test page (/lab/spines) and the 3D shelf (/lab/shelf3d).
+// Spine size and color rules, shared by the flat test page (/lab/spines) and the 3D shelf (/shelves/books).
 
 // A stable number from a string: the same title always gives the same number.
 // Used so heights (and colors for books with no cover) don't change on every build.
