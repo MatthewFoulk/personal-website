@@ -44,6 +44,7 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 	summary: book.data.summary,
 	// The Markdown body is the review; drop its "## Review" heading, keep the text.
 	review: book.body?.replace(/^##\s*Review\s*/m, '').trim() || undefined,
+	quotes: book.data.quotes,
 }));
 ---
 
@@ -100,10 +101,13 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 			#book-panel[hidden] {
 				display: none;
 			}
-			.page-left,
-			.page-right {
-				padding: 9% 9% 8%;
-				overflow-y: auto; /* long summaries scroll inside the page */
+			/* One page of the open book. Its padding is in em (not %), because the invisible measuring page
+			   (below) must have exactly the same padding, and % would be measured against a different box. */
+			.page {
+				position: relative;
+				box-sizing: border-box;
+				padding: 2.8em 2.8em 2.6em;
+				overflow: hidden; /* text never scrolls: it's split into pages instead */
 				line-height: 1.45;
 			}
 			/* A soft shadow toward the spine on each page, so the flat pages look like they curve into the binding. */
@@ -113,7 +117,16 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 			.page-right {
 				background: linear-gradient(to left, transparent 70%, rgb(60 40 20 / 0.06) 88%, rgb(60 40 20 / 0.22));
 			}
-			.page-left {
+			/* The invisible copy of a page, used to measure how much text fits. */
+			.page-measure {
+				position: absolute;
+				top: 0;
+				left: 0;
+				visibility: hidden;
+				pointer-events: none;
+			}
+			/* The first page (title and facts) is centered. */
+			.page.is-details {
 				display: flex;
 				flex-direction: column;
 				justify-content: center;
@@ -147,36 +160,65 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 			.fact-label {
 				color: #7a6a58;
 			}
-			.page-right h3 {
+			.page h3 {
 				font-size: 1.15em;
 				margin: 0 0 0.5em;
 			}
-			.page-right h3:not(:first-child) {
+			.page h3:not(:first-child) {
 				margin-top: 1.2em;
 			}
-			.page-right p {
+			.page p {
 				margin: 0 0 0.8em;
+			}
+			.page blockquote {
+				margin: 0 0 0.9em;
+				padding-left: 0.9em;
+				border-left: 2px solid rgb(122 59 28 / 0.4);
+				font-style: italic;
 			}
 			.full-page {
 				display: inline-block;
 				margin-top: 0.5em;
 				color: #7a3b1c;
 			}
-			.close {
+			.page-number {
 				position: absolute;
-				top: 0.6em;
-				right: 0.6em;
-				width: 2em;
-				height: 2em;
-				border: none;
-				border-radius: 50%;
-				background: rgb(0 0 0 / 0.08);
-				color: #2b2118;
-				font-size: 1.1em;
+				bottom: 1em;
+				left: 0;
+				right: 0;
+				text-align: center;
+				font-size: 0.8em;
+				color: #7a6a58;
+			}
+			/* Clickable pages: the cursor arrow shows which way a click turns. */
+			.page-left.can-turn {
+				cursor: w-resize;
+			}
+			.page-right.can-turn {
+				cursor: e-resize;
+			}
+			.page a {
 				cursor: pointer;
 			}
-			.close:hover {
-				background: rgb(0 0 0 / 0.16);
+			/* Top-right corner while a book is open, across from "Back to shelves". */
+			#book-close {
+				position: fixed;
+				z-index: 3;
+				top: 1rem;
+				right: 1.5rem;
+				border: none;
+				border-radius: 4px;
+				padding: 0.3rem 0.7rem;
+				background: rgb(26 17 11 / 0.85);
+				color: #f4efe4;
+				font: inherit;
+				cursor: pointer;
+			}
+			#book-close:hover {
+				background: rgb(60 40 25 / 0.95);
+			}
+			#book-close[hidden] {
+				display: none;
 			}
 			/* The same books as a plain list of links: read by screen readers and search engines,
 			   and shown if JavaScript is off. Hidden visually otherwise. */
@@ -194,12 +236,12 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 		<div id="spacer"></div>
 		<p class="overlay"><a href="/shelves">← Back to shelves</a></p>
 
-		<!-- Filled in and positioned by src/scripts/openBook.ts when a book is opened. -->
-		<div id="book-panel" role="dialog" aria-label="Book details" hidden>
-			<div class="page-left"></div>
-			<div class="page-right"></div>
-			<button class="close" type="button" aria-label="Close book (Escape)">✕</button>
+		<!-- Filled in and positioned by src/scripts/openBook.ts when a book is opened: the two pages, and the Close button. -->
+		<div id="book-panel" role="dialog" aria-label="Book details. Click the pages or use the arrow keys to turn them." hidden>
+			<div class="page page-left"></div>
+			<div class="page page-right"></div>
 		</div>
+		<button id="book-close" type="button" aria-label="Close book (Escape)" hidden>✕ Close</button>
 
 		<nav class="book-list" aria-label="Books">
 			<ul>
@@ -220,7 +262,10 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 			const shelf = createBookshelf(
 				document.getElementById('scene') as HTMLCanvasElement,
 				document.getElementById('spacer')!,
-				document.getElementById('book-panel')!,
+				{
+					panel: document.getElementById('book-panel')!,
+					closeButton: document.getElementById('book-close')!,
+				},
 				books,
 			);
 			// Testing aid: /lab/shelf3d?open=<book id> opens that book right away.
@@ -230,6 +275,12 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 			if (openId) {
 				gsap.ticker.lagSmoothing(0);
 				setTimeout(() => shelf.openById(openId), 300);
+				// &keys=RRL presses → → ← (one per second) once the book is open, to test page turns and the cover.
+				const keys = new URLSearchParams(location.search).get('keys') ?? '';
+				[...keys].forEach((k, i) => {
+					const key = k === 'L' ? 'ArrowLeft' : 'ArrowRight';
+					setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key })), 2500 + i * 1000);
+				});
 			}
 		</script>
 	</body>

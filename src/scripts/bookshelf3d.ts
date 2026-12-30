@@ -37,6 +37,7 @@ export type ShelfBook = {
 	published?: number;
 	summary?: string;
 	review?: string;
+	quotes?: string[];
 };
 
 // ---------------------------------------------------------------------------
@@ -206,7 +207,12 @@ function canvasTexture(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer)
 // The scene
 // ---------------------------------------------------------------------------
 
-export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, panel: HTMLElement, books: ShelfBook[]) {
+export function createBookshelf(
+	canvas: HTMLCanvasElement,
+	spacer: HTMLElement,
+	ui: { panel: HTMLElement; closeButton: HTMLElement },
+	books: ShelfBook[],
+) {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
@@ -475,12 +481,15 @@ export function createBookshelf(canvas: HTMLCanvasElement, spacer: HTMLElement, 
 		pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
 	});
 	canvas.addEventListener('pointerleave', () => pointer.set(2, 2));
-	// Clicking a book opens it; clicking anywhere on the dimmed shelf while a book is open closes it.
-	const opener = createBookOpener({ scene, camera, panel, frontOfShelf: CASE_DEPTH / 2 });
+	// Clicking a book opens it. While a book is open, the opener decides: clicking the closed book
+	// (cover view) opens it again, clicking anywhere else on the dimmed shelf closes it.
+	const opener = createBookOpener({ scene, camera, ...ui, frontOfShelf: CASE_DEPTH / 2 });
 	let viewY = 0; // the height the camera is looking at (updated every frame)
 	canvas.addEventListener('click', () => {
-		if (opener.isActive()) opener.close();
-		else if (hovered) opener.open(hovered, viewY);
+		if (opener.isActive()) {
+			raycaster.setFromCamera(pointer, camera);
+			opener.handleClick(raycaster);
+		} else if (hovered) opener.open(hovered, viewY);
 	});
 
 	function updateHover() {
