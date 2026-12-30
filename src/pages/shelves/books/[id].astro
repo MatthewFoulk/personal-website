@@ -30,6 +30,7 @@ const formatDate = (date?: Date) => date?.toLocaleDateString('en-US', { timeZone
 	<body>
 		<p><a href="/shelves#books">← Back to shelves</a></p>
 
+		{book.data.cover && <img src={book.data.cover} alt={`Cover of ${book.data.title}`} width="200" />}
 		<h1>{book.data.title}</h1>
 		{book.data.series && <p><em>{book.data.series}{book.data.seriesNumber != null && ` #${book.data.seriesNumber}`}</em></p>}
 		<p>by {book.data.author}</p>
