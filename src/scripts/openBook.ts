@@ -1,6 +1,6 @@
 // Phase 4: pulling a book off the 3D shelf, opening it, and turning its pages.
 //
-// On phones (narrow screens) the open book is shown one page at a time; see SINGLE_PAGE_BELOW.
+// On phones held upright the open book is shown one page at a time; see wantsSinglePage().
 //
 // When a book is clicked, its shelf box is swapped (in the same frame, so you never see it) for an
 // identical-looking book made of parts: a page block, a front cover on a hinge at the spine, and one
@@ -333,9 +333,13 @@ function paginate(blocks: Block[], measure: HTMLElement) {
 
 type View = 'opening' | 'open' | 'to-cover' | 'cover' | 'closing';
 
-// Narrow screens (phones) show one page at a time: the camera zooms in so a single page fills the screen,
-// and the book slides over to show the left or right page. Wider screens show the whole spread.
+// Narrow, upright screens (phones held normally) show one page at a time: the camera zooms in so a single
+// page fills the screen, and the book slides over to show the left or right page. Everything else shows the
+// whole spread, like a desktop: including a phone turned sideways, where both pages fit side by side.
 const SINGLE_PAGE_BELOW = 760; // px of window width
+export function wantsSinglePage() {
+	return window.innerWidth < SINGLE_PAGE_BELOW && window.innerHeight > window.innerWidth;
+}
 
 export function createBookOpener(options: {
 	scene: THREE.Scene;
@@ -436,7 +440,7 @@ export function createBookOpener(options: {
 		if (current) return;
 		const data = mesh.userData as BookMeshData;
 		const { book, width: w, height: h, depth: d } = data;
-		const single = window.innerWidth < SINGLE_PAGE_BELOW;
+		const single = wantsSinglePage();
 
 		// Swap the shelf box for the openable book, at exactly the same spot and tilt.
 		const { group, hinge, leaf } = buildOpenableBook(data);
@@ -769,5 +773,8 @@ export function createBookOpener(options: {
 		update,
 		handleClick,
 		isActive: () => current !== null,
+		// The open book's shelf mesh and whether it's showing one page at a time (null when none is open).
+		openMesh: () => current?.mesh ?? null,
+		isSingle: () => current?.single ?? null,
 	};
 }

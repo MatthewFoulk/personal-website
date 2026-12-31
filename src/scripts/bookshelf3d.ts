@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { hashOf } from '../lib/spines';
-import { createBookOpener, preloadCover, type BookMeshData } from './openBook';
+import { createBookOpener, preloadCover, wantsSinglePage, type BookMeshData } from './openBook';
 
 // Repeatable "random" numbers between 0 and 1: the same seed always gives the same sequence,
 // so the shelf looks identical on every visit.
@@ -503,6 +503,9 @@ export function createBookshelf(
 	// So while a book is open, a resize only updates the picture's shape; the rest waits until it closes.
 	let holdCamera = false;
 	let resizeWaiting = false;
+	// Turned the phone while a book was open, so it now wants the other page layout (one page vs. both)?
+	// The book goes back on the shelf and opens again in the new layout: this is the book to reopen.
+	let reopen: THREE.Mesh | null = null;
 	function resize() {
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
@@ -524,6 +527,11 @@ export function createBookshelf(
 		if (holdCamera) {
 			camera.updateProjectionMatrix();
 			resizeWaiting = true;
+			const single = opener.isSingle();
+			if (!reopen && single !== null && single !== wantsSinglePage()) {
+				reopen = opener.openMesh();
+				opener.close();
+			}
 			return;
 		}
 		// Distance so the whole bookcase (plus a margin) fits across the screen.
@@ -642,6 +650,11 @@ export function createBookshelf(
 		if (!holdCamera && resizeWaiting) {
 			resizeWaiting = false;
 			resize();
+		}
+		if (!holdCamera && reopen) {
+			const mesh = reopen;
+			reopen = null;
+			if (mesh.visible) openBook(mesh); // (unless it was filtered off the shelf meanwhile)
 		}
 		// Camera follows the page scroll.
 		if (!holdCamera) {
