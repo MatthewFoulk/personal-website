@@ -45,7 +45,7 @@ export type ShelfBook = {
 // Layout numbers (scene units)
 // ---------------------------------------------------------------------------
 const WIDE_SHELF = 11; // inside width of the bookcase (1100px, like the flat page)
-const NARROW_SHELF = 5.2; // on phones: half as wide, so the books show at about twice the size
+const NARROW_SHELF = 3.8; // on phones: about a third as wide, so the books (and spine titles) show big enough to read
 const NARROW_BELOW = 700; // px of window width
 const ROW_HEIGHT = 2.9; // floor-to-floor height of one shelf
 const BOARD = 0.14; // shelf board thickness
@@ -224,7 +224,8 @@ export function createBookshelf(
 	renderer.toneMappingExposure = 1.1;
 
 	// Chosen once, when the page loads (turning a phone sideways keeps the narrow shelf, which still works).
-	const SHELF_WIDTH = window.innerWidth < NARROW_BELOW ? NARROW_SHELF : WIDE_SHELF;
+	const narrow = window.innerWidth < NARROW_BELOW;
+	const SHELF_WIDTH = narrow ? NARROW_SHELF : WIDE_SHELF;
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color('#1c0c0d'); // same as --wood-dark in ShelvesLayout.astro
@@ -512,7 +513,9 @@ export function createBookshelf(
 		}
 		// Distance so the whole bookcase (plus a margin) fits across the screen.
 		const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-		const fitWidth = outerWidth + 1.2;
+		// The margin around the bookcase: roomy on wide screens, thin on phones (every bit of width there goes
+		// to making the books bigger).
+		const fitWidth = outerWidth + (narrow ? 0.3 : 1.2);
 		const distance = Math.max(6, fitWidth / 2 / (Math.tan(halfFov) * camera.aspect));
 		camera.position.z = CASE_DEPTH / 2 + distance;
 		visibleHeight = 2 * Math.tan(halfFov) * distance;
