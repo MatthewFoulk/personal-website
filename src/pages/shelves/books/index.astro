@@ -122,7 +122,11 @@ const thisYear = new Date().getFullYear();
 			</div>
 			<!-- Filters: each narrows the books down further (they combine). An empty choice means "all". -->
 			<div class="shelf-filters" role="search" aria-label="Filter the books">
-				<input id="filter-search" type="search" placeholder="Search title or author" aria-label="Search titles, authors and series" autocomplete="off" />
+				<!-- The × inside the box clears just the search (shown only while there's text in it). -->
+				<div class="search-box">
+					<input id="filter-search" type="search" placeholder="Search title or author" aria-label="Search titles, authors and series" autocomplete="off" />
+					<button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+				</div>
 				<select id="filter-year" aria-label="Year read" autocomplete="off">
 					<option value="">Any year</option>
 					{choices.years.map((year) => <option value={year}>Read in {year}</option>)}
@@ -230,6 +234,7 @@ const thisYear = new Date().getFullYear();
 			// The choices go in the address (?sort=author&rating=4…), so a refresh or a shared link keeps them.
 			const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 			const searchInput = document.getElementById('filter-search') as HTMLInputElement;
+			const searchClear = document.getElementById('search-clear')!;
 			const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
 			const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
 			const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
@@ -258,6 +263,7 @@ const thisYear = new Date().getFullYear();
 
 				const filtering = Boolean(filters.search.trim() || filters.year || ratingFiltered(filters));
 				clearButton.hidden = !filtering;
+				searchClear.hidden = !searchInput.value;
 				status.textContent = !order.length
 					? 'No books match.'
 					: filtering
@@ -314,8 +320,15 @@ const thisYear = new Date().getFullYear();
 			// The search waits until you pause typing, so the shelf doesn't reshuffle on every letter.
 			let typing: ReturnType<typeof setTimeout>;
 			searchInput.addEventListener('input', () => {
+				searchClear.hidden = !searchInput.value; // the × shows up right away, not after the pause
 				clearTimeout(typing);
 				typing = setTimeout(() => update(true), 400);
+			});
+			searchClear.addEventListener('click', () => {
+				clearTimeout(typing);
+				searchInput.value = '';
+				searchInput.focus(); // ready to type a new search
+				update(true);
 			});
 			clearButton.addEventListener('click', () => {
 				searchInput.value = yearSelect.value = '';
@@ -464,10 +477,46 @@ const thisYear = new Date().getFullYear();
 		margin: 0 auto;
 		padding: 0 1.5rem 1.25rem;
 	}
-	.shelf-filters input[type='search'] {
-		cursor: text;
+	.search-box {
+		position: relative;
+		display: flex;
 		flex: 1 1 14rem;
 		min-width: 0;
+	}
+	.shelf-filters input[type='search'] {
+		cursor: text;
+		flex: 1;
+		min-width: 0;
+		padding-right: 2.2rem; /* room for the × */
+	}
+	/* Hide the browser's own clear button (only some browsers have one); ours works everywhere. */
+	.shelf-filters input[type='search']::-webkit-search-cancel-button {
+		-webkit-appearance: none;
+		appearance: none;
+	}
+	#search-clear {
+		position: absolute;
+		right: 0.4rem;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1.6rem;
+		height: 1.6rem;
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+		background: transparent;
+		color: var(--muted);
+		font-size: 1.2rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+	#search-clear:hover,
+	#search-clear:focus-visible {
+		color: var(--paper);
+		background: var(--wood-light);
+	}
+	#search-clear[hidden] {
+		display: none;
 	}
 	.shelf-filters input[type='search']::placeholder {
 		color: var(--muted);
@@ -671,6 +720,46 @@ const thisYear = new Date().getFullYear();
 	}
 	.page a {
 		cursor: pointer;
+	}
+	/* Faint page-turn arrows in the outer margins, halfway down, like an e-reader's side buttons.
+	   They're made by the script; .off hides one when there's no page that way. */
+	#book-panel .page-arrow {
+		position: absolute;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1em; /* in the arrow's own font size: about the width of a page margin */
+		height: 1.6em;
+		padding: 0;
+		border: none;
+		background: none;
+		color: rgb(43 33 24 / 0.32);
+		font: 2.4em/1 Georgia, serif;
+		cursor: pointer;
+		transition: color 0.2s, opacity 0.3s, left 0.45s ease-in-out;
+	}
+	#book-panel .page-arrow:hover,
+	#book-panel .page-arrow:focus-visible {
+		color: rgb(43 33 24 / 0.7);
+	}
+	#book-panel .page-arrow.off {
+		opacity: 0;
+		pointer-events: none;
+	}
+	/* Two pages: the left and right edges of the spread. One page: the edges of the page showing. */
+	#book-panel .page-arrow.prev {
+		left: 0;
+	}
+	#book-panel .page-arrow.next {
+		left: calc(100% - 1em); /* 1em = the arrow's width, in its own font size */
+	}
+	#book-panel.single .page-arrow.next {
+		left: calc(50% - 1em);
+	}
+	#book-panel.single.side-1 .page-arrow.prev {
+		left: 50%;
+	}
+	#book-panel.single.side-1 .page-arrow.next {
+		left: calc(100% - 1em);
 	}
 	/* Top-right corner while a book is open. */
 	#book-close {

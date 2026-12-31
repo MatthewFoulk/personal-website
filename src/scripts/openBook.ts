@@ -350,6 +350,19 @@ export function createBookOpener(options: {
 	const pageLeft = panel.querySelector<HTMLElement>('.page-left')!;
 	const pageRight = panel.querySelector<HTMLElement>('.page-right')!;
 
+	// Faint arrows at the outer edges of the page(s), like an e-reader's side buttons: a hint that
+	// there are more pages that way. Clicking one turns the page.
+	const arrow = (direction: 1 | -1) => {
+		const button = element('button', `page-arrow ${direction === 1 ? 'next' : 'prev'}`, direction === 1 ? '›' : '‹');
+		button.setAttribute('type', 'button');
+		button.setAttribute('aria-label', direction === 1 ? 'Next page' : 'Previous page');
+		button.addEventListener('click', () => turn(direction));
+		panel.append(button);
+		return button;
+	};
+	const prevArrow = arrow(-1);
+	const nextArrow = arrow(1);
+
 	// The invisible page used for measuring. It lives in the panel so it gets the same font size.
 	const measure = element('div', 'page page-measure');
 	measure.setAttribute('aria-hidden', 'true');
@@ -574,6 +587,8 @@ export function createBookOpener(options: {
 		const pageEls = [pageLeft, pageRight];
 		// Single-page mode: follow the turning page over (forward lands on a left page, back on a right one).
 		if (c.single) c.side = forward ? 0 : 1;
+		prevArrow.classList.add('off'); // hidden mid-turn; showSpread() brings back the right ones
+		nextArrow.classList.add('off');
 
 		const turning = gsap.timeline({
 			onComplete: () => {
@@ -605,8 +620,19 @@ export function createBookOpener(options: {
 	// (back a spread, or to the cover); the right page unless this is the last spread.
 	function updateControls() {
 		if (!current) return;
+		const { spread, side, single, view } = current;
 		pageLeft.classList.add('can-turn');
-		pageRight.classList.toggle('can-turn', current.spread < spreadCount() - 1);
+		pageRight.classList.toggle('can-turn', spread < spreadCount() - 1);
+
+		// The arrows only point where there's another page (not back to the cover, not past the end).
+		const reading = view === 'open' || view === 'opening';
+		const page = single ? spread * 2 + side : spread * 2 + 1; // the last page on screen
+		const firstOnScreen = single ? page : spread * 2;
+		prevArrow.classList.toggle('off', !reading || firstOnScreen === 0);
+		nextArrow.classList.toggle('off', !reading || page >= pageCount() - 1);
+		// Single-page mode: the arrows sit at the edges of whichever page is showing.
+		panel.classList.toggle('single', single);
+		panel.classList.toggle('side-1', single && side === 1);
 	}
 
 	// Measure the pages again if the page size changed (first time the book opens, or the window was resized).
