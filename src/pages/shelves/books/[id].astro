@@ -28,7 +28,7 @@ const formatDate = (date?: Date) => date?.toLocaleDateString('en-US', { timeZone
 		<title>{book.data.title}</title>
 	</head>
 	<body>
-		<p><a href="/shelves#books">← Back to shelves</a></p>
+		<p><a href="/shelves/books">← Back to shelves</a></p>
 
 		{book.data.cover && <img src={book.data.cover} alt={`Cover of ${book.data.title}`} width="200" />}
 		<h1>{book.data.title}</h1>
