@@ -91,11 +91,22 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 export type Filters = {
 	search: string; // matched against the title, author and series
 	year: string; // "2025", or "none" for books without a finish date
+	decade: string; // published in: "1990" (the 1990s), or "old" (before 1900). See decadeOf().
 	minRating: number; // the rating range, in whole stars: 1 to 5 means "any rating"
 	maxRating: number;
 };
 
-export const NO_FILTERS: Filters = { search: '', year: '', minRating: 1, maxRating: 5 };
+export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5 };
+
+// Which decade a book was published in, as the decade filter and the decades chart name it:
+// 1994 -> "1990"; anything before 1900 is one group, "old" (only a few books, centuries apart).
+export const OLD_BEFORE = 1900;
+export function decadeOf(published?: number): string {
+	if (published === undefined) return '';
+	return published < OLD_BEFORE ? 'old' : String(Math.floor(published / 10) * 10);
+}
+// "1990" -> "1990s", "old" -> "Before 1900".
+export const decadeName = (decade: string) => (decade === 'old' ? `Before ${OLD_BEFORE}` : `${decade}s`);
 
 // True when the rating range is narrowed (anything other than the full 1★–5★).
 export const ratingFiltered = (f: Filters) => f.minRating > 1 || f.maxRating < 5;
@@ -115,6 +126,7 @@ export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T
 		if (search && !simplify(`${book.title} ${book.author} ${book.series ?? ''}`).includes(search)) return false;
 		if (filters.year === 'none' && book.finished) return false;
 		if (filters.year && filters.year !== 'none' && !book.finished?.startsWith(filters.year)) return false;
+		if (filters.decade && decadeOf(book.published) !== filters.decade) return false;
 		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
 		// Unrated books only show while the range is the full 1★–5★.
 		if (ratingFiltered(filters)) {

@@ -8,7 +8,8 @@ import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
 import * as stats from '../../../lib/stats';
 import { spineStyle } from '../../../lib/spines';
 import type { ShelfBook } from '../../../scripts/bookshelf3d';
-import { sortBooks, filterChoices, SORT_MODES } from '../../../lib/shelfOrder';
+import { sortBooks, filterChoices, SORT_MODES, decadeOf, decadeName, OLD_BEFORE } from '../../../lib/shelfOrder';
+import BarChart from '../../../components/BarChart.astro';
 // The simple view's look (Matt's): only applies while Simple is switched on. See the file for how.
 import '../../../styles/simple.css';
 
@@ -46,6 +47,37 @@ const ratingsBreakdown = stats.ratingBreakdown(allBooks);
 const topAuthors = stats.topAuthors(allBooks);
 const mostRecent = stats.mostRecent(allBooks);
 const thisYear = new Date().getFullYear();
+
+// --- The two charts. Each column is a filter link, like the stats above.
+// Books read each year (from stats.booksPerYear: every year from the first to the last, empty ones included).
+const yearBars = stats.booksPerYear(allBooks).map(({ year, books }) => ({
+	key: String(year),
+	label: String(year),
+	name: `Read in ${year}`,
+	count: books.length,
+	href: `?year=${year}`,
+}));
+const undated = stats.undatedCount(allBooks); // read before I tracked dates: not in the chart, linked under it
+
+// Books by the decade they were published in: "Before 1900" (if any), then every decade from the first to
+// the last, empty ones included. decadeOf() is the same function the decade filter uses, so they agree.
+const perDecade = new Map<string, number>();
+for (const book of unsorted) {
+	const decade = decadeOf(book.published);
+	if (decade) perDecade.set(decade, (perDecade.get(decade) ?? 0) + 1);
+}
+const decades = [...perDecade.keys()].filter((d) => d !== 'old').map(Number);
+const decadeKeys = [
+	...(perDecade.has('old') ? ['old'] : []),
+	...Array.from({ length: (Math.max(...decades) - Math.min(...decades)) / 10 + 1 }, (_, i) => String(Math.min(...decades) + i * 10)),
+];
+const decadeBars = decadeKeys.map((decade) => ({
+	key: decade,
+	label: decade === 'old' ? `<${OLD_BEFORE}` : decadeName(decade),
+	name: decade === 'old' ? `Published before ${OLD_BEFORE}` : `Published in the ${decadeName(decade)}`,
+	count: perDecade.get(decade) ?? 0,
+	href: `?decade=${decade}`,
+}));
 ---
 
 <ShelvesLayout title="Books · Shelves" viewToggle>
@@ -73,8 +105,20 @@ const thisYear = new Date().getFullYear();
 		</div>
 	</div>
 
-	<!-- Step 4: the books-per-year chart goes here. -->
-	<div id="books-chart"></div>
+	<!-- The charts: books read per year, and books by the decade they came out. Each column filters the shelf. -->
+	<div class="lists charts">
+		<div class="list-card">
+			<h3>Books read per year</h3>
+			<BarChart chart="year" label="Books read per year" bars={yearBars} />
+			{undated > 0 && (
+				<a class="chart-note" href="?year=none" data-filter>+ {undated} read before {yearBars[0]?.label}, with no date</a>
+			)}
+		</div>
+		<div class="list-card">
+			<h3>Books by decade published</h3>
+			<BarChart chart="decade" label="Books by the decade they were published" bars={decadeBars} />
+		</div>
+	</div>
 
 	<div class="lists">
 		<div class="list-card">
@@ -135,6 +179,12 @@ const thisYear = new Date().getFullYear();
 					<option value="">Any year</option>
 					{choices.years.map((year) => <option value={year}>Read in {year}</option>)}
 					{choices.undated && <option value="none">No date</option>}
+				</select>
+				<select id="filter-decade" aria-label="Decade published" autocomplete="off">
+					<option value="">Any decade</option>
+					{decadeBars.filter((bar) => bar.count).reverse().map((bar) => (
+						<option value={bar.key}>{bar.key === 'old' ? `Published before ${OLD_BEFORE}` : `Published ${bar.label}`}</option>
+					))}
 				</select>
 				<!-- Rating range: two sliders laid on top of each other make one track with two handles. -->
 				<div class="rating-range" role="group" aria-labelledby="rating-label">
@@ -231,6 +281,8 @@ const thisYear = new Date().getFullYear();
 			const searchInput = document.getElementById('filter-search') as HTMLInputElement;
 			const searchClear = document.getElementById('search-clear')!;
 			const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
+			const decadeSelect = document.getElementById('filter-decade') as HTMLSelectElement;
+			const charts = [...document.querySelectorAll<HTMLElement>('.chart')];
 			const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
 			const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
 			const ratingLabel = document.getElementById('rating-label')!;
@@ -247,6 +299,7 @@ const thisYear = new Date().getFullYear();
 				const filters: Filters = {
 					search: searchInput.value,
 					year: yearSelect.value,
+					decade: decadeSelect.value,
 					minRating: Number(ratingMin.value),
 					maxRating: Number(ratingMax.value),
 				};
@@ -256,7 +309,22 @@ const thisYear = new Date().getFullYear();
 				for (const [id, li] of listItems) li.hidden = !shown.has(id);
 				for (const book of order) listElement.append(listItems.get(book.id)!); // append() moves an existing element
 
-				const filtering = Boolean(filters.search.trim() || filters.year || ratingFiltered(filters));
+				const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || ratingFiltered(filters));
+
+				// The charts: mark the column of the active year / decade (the others fade). Clicking it again
+				// turns the filter off: its link goes to the page with no filters while it's selected.
+				for (const chart of charts) {
+					const value = chart.dataset.chart === 'year' ? filters.year : filters.decade;
+					let any = false;
+					for (const bar of chart.querySelectorAll<HTMLAnchorElement>('a.bar')) {
+						const selected = bar.dataset.key === value;
+						any ||= selected;
+						bar.classList.toggle('selected', selected);
+						bar.href = selected ? location.pathname : bar.dataset.href!;
+						bar.setAttribute('aria-current', String(selected));
+					}
+					chart.classList.toggle('active', any);
+				}
 				clearButton.hidden = !filtering;
 				searchClear.hidden = !searchInput.value;
 				status.textContent = !order.length
@@ -272,6 +340,7 @@ const thisYear = new Date().getFullYear();
 				param('sort', mode === 'random' ? '' : mode);
 				param('q', filters.search.trim());
 				param('year', filters.year);
+				param('decade', filters.decade);
 				// "rating=3-5", or "rating=4" when both ends are the same.
 				param(
 					'rating',
@@ -286,7 +355,7 @@ const thisYear = new Date().getFullYear();
 				shelf.arrange(order, animate);
 			}
 
-			for (const select of [sortSelect, yearSelect]) {
+			for (const select of [sortSelect, yearSelect, decadeSelect]) {
 				select.addEventListener('change', () => {
 					if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
 					update(true);
@@ -329,7 +398,7 @@ const thisYear = new Date().getFullYear();
 				update(true);
 			});
 			clearButton.addEventListener('click', () => {
-				searchInput.value = yearSelect.value = '';
+				searchInput.value = yearSelect.value = decadeSelect.value = '';
 				ratingMin.value = '1';
 				ratingMax.value = '5';
 				showRatingRange();
@@ -342,6 +411,7 @@ const thisYear = new Date().getFullYear();
 			function setFilters(params: URLSearchParams) {
 				searchInput.value = params.get('q') ?? '';
 				yearSelect.value = params.get('year') ?? '';
+				decadeSelect.value = params.get('decade') ?? '';
 				// "rating=3-5" or "rating=4" (range inputs clamp anything outside 1–5 by themselves).
 				const [low, high = low] = (params.get('rating') ?? '1-5').split('-');
 				ratingMin.value = low;
@@ -981,8 +1051,14 @@ const thisYear = new Date().getFullYear();
 		font-size: 0.9rem;
 	}
 
-	#books-chart {
+	.charts {
 		margin: 1.5rem 0;
+	}
+	.chart-note {
+		display: inline-block;
+		margin-top: 0.6rem;
+		font-size: 0.8rem;
+		color: var(--muted);
 	}
 
 	/* Ratings and authors, side by side (stacked on narrow screens). */

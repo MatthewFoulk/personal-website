@@ -1,0 +1,181 @@
+---
+// A small column chart where each column is a link that filters the shelf (like the other stats on the
+// page: real links, ?year=2025…, with data-filter so the page's script filters in place instead of reloading).
+// Plain HTML and CSS: each column's height is its count as a share of the chart's top (the --h variable).
+// The page's script marks the column of the active filter (see update() in the books page).
+type Bar = {
+	key: string; // the filter value this column stands for ("2025", "1990"…)
+	label: string; // under the column ("2025", "1990s")
+	name: string; // in the tooltip and for screen readers ("Read in 2025")
+	count: number;
+	href: string; // the filter link ("?year=2025")
+};
+interface Props {
+	chart: string; // which filter the columns set: "year" or "decade"
+	label: string; // what the chart shows, for screen readers
+	bars: Bar[];
+}
+const { chart, label, bars } = Astro.props;
+
+// Gridlines at round numbers: the smallest step from this list that needs at most 4 lines above zero.
+// The chart's top is the first gridline at or above the tallest column.
+const max = Math.max(1, ...bars.map((bar) => bar.count));
+const step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => Math.ceil(max / s) <= 4) ?? Math.ceil(max / 4);
+const top = Math.ceil(max / step) * step;
+const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+const books = (count: number) => `${count} ${count === 1 ? 'book' : 'books'}`;
+---
+
+<figure class="chart" data-chart={chart} aria-label={label} style={`--columns: ${bars.length}`}>
+	<div class="plot">
+		<div class="grid" aria-hidden="true">
+			{ticks.map((tick) => (
+				<span class="tick" style={`--at: ${tick / top}`}>
+					<span class="tick-label">{tick}</span>
+				</span>
+			))}
+		</div>
+		<div class="bars">
+			{bars.map((bar) =>
+				// A column with no books isn't a link: there'd be nothing to show.
+				bar.count ? (
+					<a class="bar" href={bar.href} data-filter data-key={bar.key} data-href={bar.href} aria-label={`${bar.name}: ${books(bar.count)}`} style={`--h: ${bar.count / top}`}>
+						<span class="fill" />
+						<span class="tip" aria-hidden="true">{bar.name}: {books(bar.count)}</span>
+					</a>
+				) : (
+					<span class="bar empty" aria-label={`${bar.name}: no books`} />
+				),
+			)}
+		</div>
+	</div>
+	<div class="axis" aria-hidden="true">
+		{bars.map((bar) => <span>{bar.label}</span>)}
+	</div>
+</figure>
+
+<style>
+	.chart {
+		margin: 0;
+		--gutter: 1.6rem; /* room for the gridline numbers on the left */
+		--bar: var(--accent);
+		container-type: inline-size; /* so the labels can thin out when the chart is narrow (below) */
+	}
+	.plot {
+		position: relative;
+		height: 8.5rem;
+		margin-top: 1.2rem; /* room for the top gridline's number and a tooltip */
+	}
+
+	/* Gridlines: faint, behind the columns. Each sits at its share of the height (--at, 0 to 1). */
+	.tick {
+		position: absolute;
+		left: var(--gutter);
+		right: 0;
+		bottom: calc(var(--at) * 100%);
+		border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+	}
+	.tick-label {
+		position: absolute;
+		right: calc(100% + 0.4rem);
+		top: -0.5em;
+		font-size: 0.7rem;
+		line-height: 1;
+		opacity: 0.65;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* The columns, and the labels under them, share the same grid of equal slots. */
+	.bars,
+	.axis {
+		display: grid;
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); /* equal slots, however wide a label is */
+		margin-left: var(--gutter);
+	}
+	.bars {
+		position: absolute;
+		inset: 0 0 0 var(--gutter);
+		margin: 0;
+	}
+	/* The whole slot is the click target (easier to hit than the thin column), the column sits at its foot. */
+	.bar {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		height: 100%;
+		text-decoration: none;
+		color: inherit;
+	}
+	.fill {
+		width: min(24px, 70%);
+		height: calc(var(--h) * 100%);
+		min-height: 2px;
+		border-radius: 4px 4px 0 0; /* rounded at the top, square on the baseline */
+		background: var(--bar);
+		transition: opacity 0.2s, filter 0.2s;
+	}
+	.bar:hover .fill,
+	.bar:focus-visible .fill {
+		filter: brightness(1.15);
+	}
+	.bar:focus-visible {
+		outline: 2px solid var(--bar);
+		outline-offset: 2px;
+		border-radius: 4px;
+	}
+
+	/* While this chart's filter is on, the other columns fade back. */
+	.chart.active .bar:not(.selected) .fill {
+		opacity: 0.35;
+	}
+
+	/* The tooltip: just above the column, on hover or keyboard focus. */
+	.tip {
+		position: absolute;
+		bottom: calc(var(--h) * 100% + 0.35rem);
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 0.2rem 0.45rem;
+		border-radius: 4px;
+		background: var(--oxblood-dark);
+		color: var(--paper);
+		font-size: 0.75rem;
+		white-space: nowrap;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.15s;
+		z-index: 2;
+	}
+	.bar:hover .tip,
+	.bar:focus-visible .tip {
+		opacity: 1;
+	}
+	/* At the ends, line the tooltip up with the column instead of centring it, so it stays inside the card. */
+	.bar:first-child .tip {
+		left: 0;
+		transform: none;
+	}
+	.bar:last-child .tip {
+		left: auto;
+		right: 0;
+		transform: none;
+	}
+
+	.axis {
+		margin-top: 0.35rem;
+		font-size: 0.7rem;
+		opacity: 0.75;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.axis span {
+		white-space: nowrap;
+	}
+	/* Narrow chart with many columns: label every other one so the labels don't run together. */
+	@container (max-width: 26rem) {
+		.chart[data-chart='decade'] .axis span:nth-child(even) {
+			visibility: hidden;
+		}
+	}
+</style>
