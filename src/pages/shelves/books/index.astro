@@ -139,9 +139,13 @@ const thisYear = new Date().getFullYear();
 						<input id="rating-max" type="range" min="1" max="5" step="1" value="5" aria-label="Highest rating, in stars" autocomplete="off" />
 					</div>
 				</div>
-				<button id="filter-clear" type="button" hidden>Clear</button>
+			</div>
+			<!-- The count, and Clear, on their own line below the filters: the count's text changes length
+			     as you filter, and here that can't push the filters around. -->
+			<div class="shelf-results">
 				<!-- aria-live: screen readers announce the new count when it changes. -->
 				<p id="shelf-status" class="shelf-status" aria-live="polite"></p>
+				<button id="filter-clear" type="button" hidden>Clear filters</button>
 			</div>
 			<!-- The stage: a tall box whose height is set by the script; the sticky 3D canvas lives inside it. -->
 			<div id="spacer" class="shelf-stage">
@@ -466,7 +470,7 @@ const thisYear = new Date().getFullYear();
 		padding: 0.35rem 0.9rem;
 		cursor: pointer;
 	}
-	/* The filter row: wraps onto more lines on narrow screens; the count sits at the far right. */
+	/* The filter row: wraps onto more lines on narrow screens. */
 	.shelf-filters {
 		display: flex;
 		flex-wrap: wrap;
@@ -474,7 +478,17 @@ const thisYear = new Date().getFullYear();
 		gap: 0.5rem;
 		max-width: 1000px;
 		margin: 0 auto;
-		padding: 0 1.5rem 1.25rem;
+		padding: 0 1.5rem 0.6rem;
+	}
+	/* Below it: "Showing 177 of 242 books   Clear filters". */
+	.shelf-results {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		max-width: 1000px;
+		min-height: 2.2rem; /* the same height with or without the Clear button */
+		margin: 0 auto;
+		padding: 0 1.5rem 1rem;
 	}
 	.search-box {
 		position: relative;
@@ -523,6 +537,7 @@ const thisYear = new Date().getFullYear();
 	#filter-clear {
 		background: transparent;
 		color: var(--accent);
+		padding: 0.15rem 0.8rem;
 	}
 	/* The rating range: two native sliders stacked on one track. The sliders themselves ignore the mouse
 	   (pointer-events: none) and only their handles take it, so each handle can be grabbed even though the
@@ -601,7 +616,7 @@ const thisYear = new Date().getFullYear();
 		outline-offset: 2px;
 	}
 	.shelf-status {
-		margin: 0 0 0 auto;
+		margin: 0;
 		color: var(--muted);
 	}
 	.book-list li[hidden] {
