@@ -223,9 +223,10 @@ export function createBookshelf(
 	renderer.toneMapping = THREE.ACESFilmicToneMapping; // softer, film-like highlights
 	renderer.toneMappingExposure = 1.1;
 
-	// Chosen once, when the page loads (turning a phone sideways keeps the narrow shelf, which still works).
-	const narrow = window.innerWidth < NARROW_BELOW;
-	const SHELF_WIDTH = narrow ? NARROW_SHELF : WIDE_SHELF;
+	// Narrow shelf on phones, wide otherwise. Chosen again when the window changes size (turning a phone
+	// sideways), and then the bookcase is rebuilt at the new width: see resize().
+	let narrow = window.innerWidth < NARROW_BELOW;
+	let SHELF_WIDTH = narrow ? NARROW_SHELF : WIDE_SHELF;
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color('#1c0c0d'); // same as --wood-dark in ShelvesLayout.astro
@@ -382,8 +383,8 @@ export function createBookshelf(
 	}
 
 	const caseTop = 0; // the bookcase hangs down from y = 0
-	const left = -SHELF_WIDTH / 2;
-	const outerWidth = SHELF_WIDTH + 2 * SIDE;
+	let left = -SHELF_WIDTH / 2;
+	let outerWidth = SHELF_WIDTH + 2 * SIDE;
 	// Set by buildCase(): how many shelves the bookcase has, and its height. Sorting can change the count
 	// (books pack differently), so the bookcase is rebuilt when it does.
 	let rowCount = 0;
@@ -506,6 +507,18 @@ export function createBookshelf(
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		if (!width || !height) return; // hidden (list view): resized again when it comes back
+		// Crossed between phone and wider (e.g. a phone turned sideways)? Switch the shelf width and put every
+		// book straight into its spot on the rebuilt bookcase. (Not while a book is open: that waits until it
+		// closes, like the rest of a resize.)
+		const wantNarrow = window.innerWidth < NARROW_BELOW;
+		if (wantNarrow !== narrow && !holdCamera) {
+			narrow = wantNarrow;
+			SHELF_WIDTH = narrow ? NARROW_SHELF : WIDE_SHELF;
+			left = -SHELF_WIDTH / 2;
+			outerWidth = SHELF_WIDTH + 2 * SIDE;
+			shuffle?.progress(1); // mid-shuffle? finish it first
+			placeAll(currentBooks);
+		}
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
 		if (holdCamera) {
@@ -708,6 +721,25 @@ export function createBookshelf(
 	// Each one travels at one of three distances in front of the case, so books crossing paths rarely touch.
 	let shuffle: gsap.core.Timeline | null = null;
 	let currentOrder = books.map((b) => b.id).join();
+	let currentBooks = books; // the books on the shelf now, in order (for rebuilding at a new width)
+
+	// Put the books in `order` straight into their spots (no animation), hiding the rest, on a bookcase
+	// built for them. Used when there's no time to animate, and when the shelf changes width.
+	function placeAll(order: ShelfBook[]) {
+		const { placed, rowCount: rows } = layoutBooks(order);
+		const shown = new Set(order.map((b) => b.id));
+		buildCase(rows);
+		for (const mesh of bookMeshes) {
+			mesh.visible = shown.has((mesh.userData as BookMeshData).book.id);
+			mesh.scale.setScalar(1);
+		}
+		for (const p of placed) {
+			const mesh = meshById.get(p.book.id)!;
+			const pose = poseOf(p);
+			mesh.position.set(pose.x, pose.y, mesh.userData.restZ);
+			mesh.rotation.z = pose.lean;
+		}
+	}
 
 	function arrange(order: ShelfBook[], animate = true): Promise<void> {
 		// A book is open: close it first, then sort once it's back on the shelf.
@@ -721,6 +753,7 @@ export function createBookshelf(
 		const key = order.map((b) => b.id).join();
 		if (key === currentOrder) return Promise.resolve();
 		currentOrder = key;
+		currentBooks = order;
 		shuffle?.progress(1); // still shuffling from the last change: finish that instantly first
 
 		const { placed, rowCount: rows } = layoutBooks(order);
@@ -732,17 +765,8 @@ export function createBookshelf(
 		};
 
 		if (!animate || paused) {
-			rebuildCase();
-			for (const mesh of bookMeshes) {
-				mesh.visible = shown.has((mesh.userData as BookMeshData).book.id);
-				mesh.scale.setScalar(1);
-			}
-			for (const p of placed) {
-				const mesh = meshById.get(p.book.id)!;
-				const pose = poseOf(p);
-				mesh.position.set(pose.x, pose.y, mesh.userData.restZ);
-				mesh.rotation.z = pose.lean;
-			}
+			placeAll(order);
+			resize(); // the stage height follows the bookcase height
 			return Promise.resolve();
 		}
 
