@@ -227,7 +227,7 @@ export function createBookshelf(
 	const SHELF_WIDTH = window.innerWidth < NARROW_BELOW ? NARROW_SHELF : WIDE_SHELF;
 
 	const scene = new THREE.Scene();
-	scene.background = new THREE.Color('#1a110b');
+	scene.background = new THREE.Color('#1c0c0d'); // same as --wood-dark in ShelvesLayout.astro
 
 	const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
 

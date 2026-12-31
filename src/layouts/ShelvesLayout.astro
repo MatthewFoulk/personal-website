@@ -21,15 +21,15 @@ const path = Astro.url.pathname;
 		<title>{title}</title>
 		<!-- is:global: these styles apply to every page that uses this layout, not just this file. -->
 		<style is:global>
-			/* The shelves theme: colors taken from the 3D bookshelf. Used as var(--name). */
+			/* The shelves theme: "oxblood leather" (old bindings, gold accents). Used as var(--name). */
 			:root {
-				--wood-dark: #1a110b; /* page background (same as the 3D scene) */
-				--wood: #3b2212; /* cards, panels */
-				--wood-light: #7a4b2a; /* borders, chart bars */
-				--paper: #f3ead8; /* main text on dark (the book pages' color) */
+				--wood-dark: #1c0c0d; /* page background (keep in step with scene.background in bookshelf3d.ts) */
+				--wood: #3d1719; /* cards, panels */
+				--wood-light: #7a3a34; /* borders, chart bars */
+				--paper: #f4e6d4; /* main text on dark (the book pages' color) */
 				--ink: #2b2118; /* text on paper */
-				--muted: #bfae98; /* secondary text */
-				--accent: #c98a4b; /* links, highlights */
+				--muted: #dcc6b4; /* secondary text */
+				--accent: #d9a35b; /* links, highlights */
 				--font: Georgia, 'Times New Roman', serif;
 			}
 			body {
