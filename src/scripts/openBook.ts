@@ -395,6 +395,9 @@ export function createBookOpener(options: {
 		pagesFor: string; // the page size the pages were measured for, e.g. "412x530"
 		spread: number;
 		single: boolean; // one page at a time (phones)
+		distance: number; // how far from the camera the open book was placed (for the screen shape it opened on)
+		aspect: number; // the screen shape (width / height) its layout is fitted to now
+		zoomZ: number; // extra nudge toward the camera, when the screen changed shape after opening
 		side: 0 | 1; // single-page mode: showing the left (0) or right (1) page of the spread
 		turning: gsap.core.Animation | null; // a page turn (or slide) in progress
 	} | null = null;
@@ -408,6 +411,22 @@ export function createBookOpener(options: {
 		const closed = c.view === 'cover' || c.view === 'to-cover' || c.view === 'closing';
 		if (!c.single || closed) return 0;
 		return c.side === 0 ? c.data.depth / 2 : -c.data.depth / 2;
+	}
+
+	// And how far toward the camera: the re-fit after the screen changed shape (see adjustToScreen), but
+	// only while the book is open. The opening and closing animations happen at its original distance.
+	function slideZ(c: NonNullable<typeof current>) {
+		const closed = c.view === 'cover' || c.view === 'to-cover' || c.view === 'closing';
+		return closed ? 0 : c.zoomZ;
+	}
+
+	// How far from the camera an open book should be so it fits the screen: the open spread (2 × depth wide)
+	// fills about 85% of the screen width, or 80% of its height, whichever comes first. In single-page mode
+	// it's one page (1 × depth) that should fill the width.
+	function fitDistance(single: boolean, data: BookMeshData) {
+		const viewHeightAt1 = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // visible height 1 unit away
+		const fitWidth = single ? data.depth / 0.92 : (2 * data.depth) / 0.85;
+		return Math.max(fitWidth / (viewHeightAt1 * camera.aspect), data.height / (0.8 * viewHeightAt1));
 	}
 
 	// Move the timeline to a moment (smoothly), then call `done`. The slider moves along with it.
@@ -430,6 +449,7 @@ export function createBookOpener(options: {
 		gsap.killTweensOf(c.slider.position);
 		gsap.to(c.slider.position, {
 			x: slideX(c),
+			z: slideZ(c),
 			duration: Math.max(0.01, c.scrub.duration() - delay),
 			delay,
 			ease: 'power2.inOut',
@@ -451,12 +471,8 @@ export function createBookOpener(options: {
 		slider.add(group);
 		scene.add(slider);
 
-		// Where the book ends up: centered, close enough that the open spread (2 × depth wide) fills about
-		// 85% of the screen width, or 80% of its height, whichever comes first. In single-page mode it's
-		// one page (1 × depth) that should fill the width.
-		const viewHeightAt1 = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // visible height 1 unit away
-		const fitWidth = single ? d / 0.92 : (2 * d) / 0.85;
-		const distance = Math.max(fitWidth / (viewHeightAt1 * camera.aspect), h / (0.8 * viewHeightAt1));
+		// Where the book ends up: centered, at the distance where it fits the screen.
+		const distance = fitDistance(single, data);
 		const target = new THREE.Vector3(0, viewCenterY, camera.position.z - distance - w / 2);
 
 		dim.visible = true;
@@ -497,6 +513,9 @@ export function createBookOpener(options: {
 			spread: 0,
 			single,
 			side: 0,
+			distance,
+			aspect: camera.aspect,
+			zoomZ: 0,
 			turning: null,
 		};
 		panel.hidden = false;
@@ -736,11 +755,38 @@ export function createBookOpener(options: {
 		else if (current.view === 'cover' || current.view === 'to-cover') openFromCover();
 	}
 
+	// Turned the phone (or the window changed shape a lot) while a book is open: move it nearer or farther so
+	// it fits again, and switch between one page and two if the new shape wants the other. Only when the
+	// book is fully open and nothing's moving (not mid-page-turn, not opening, closing or on the cover);
+	// until then this just waits, and it's checked again every frame. The text then re-flows to the new
+	// page size by itself (see repaginateIfNeeded), staying on the same spread.
+	function adjustToScreen() {
+		const c = current!;
+		const shapeChanged = Math.abs(Math.log(camera.aspect / c.aspect)) > Math.log(1.25); // 25% or more
+		const single = wantsSinglePage();
+		if (!shapeChanged && single === c.single) return;
+		if (c.view !== 'open' || c.turning || c.scrub) return;
+		c.single = single;
+		c.side = 0;
+		c.aspect = camera.aspect;
+		c.zoomZ = c.distance - fitDistance(single, c.data);
+		gsap.killTweensOf(c.slider.position);
+		c.turning = gsap.to(c.slider.position, {
+			x: slideX(c),
+			z: c.zoomZ,
+			duration: 0.45,
+			ease: 'power2.inOut',
+			onComplete: () => (c.turning = null),
+		});
+		updateControls();
+	}
+
 	// Every frame while a book is open: keep the HTML panel lined up with the 3D spread.
 	// The spread's corners (in the book's own coordinates) are projected onto the screen.
 	const corner = new THREE.Vector3();
 	function update() {
 		if (!current) return;
+		adjustToScreen();
 		const { group, data, timeline } = current;
 		const { width: w, height: h, depth: d } = data;
 		group.updateWorldMatrix(true, false); // use this frame's position (incl. the slider), not last frame's
@@ -773,8 +819,5 @@ export function createBookOpener(options: {
 		update,
 		handleClick,
 		isActive: () => current !== null,
-		// The open book's shelf mesh and whether it's showing one page at a time (null when none is open).
-		openMesh: () => current?.mesh ?? null,
-		isSingle: () => current?.single ?? null,
 	};
 }
