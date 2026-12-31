@@ -42,6 +42,15 @@ const path = Astro.url.pathname;
 			a {
 				color: var(--accent);
 			}
+			/* Hidden on screen, but still read by screen readers (used for each page's <h1>). */
+			.visually-hidden {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
 			main {
 				max-width: 1000px;
 				margin: 0 auto;
@@ -88,21 +97,29 @@ const path = Astro.url.pathname;
 		color: var(--accent);
 	}
 
+	/* The tabs double as the page title: title-sized, with the current one bright and underlined in gold,
+	   the others dimmer until you point at them. (Each page still has an <h1>, hidden visually, for screen
+	   readers and search engines.) The font shrinks a little on phones so all three fit on one line. */
 	.tabs {
 		display: flex;
-		gap: 0.25rem;
+		flex-wrap: wrap;
+		gap: 0.2em 0.75em;
 		max-width: 1000px; /* lines up with <main> below */
 		margin: 0 auto;
-		padding: 1rem 1.5rem 0;
-		border-bottom: 1px solid var(--wood);
+		padding: 1.5rem 1.5rem 0;
+		font-size: clamp(1.3rem, 6.2vw, 2rem);
+		font-weight: bold;
+		line-height: 1.2;
 	}
 	.tabs a {
-		padding: 0.5rem 1rem;
-		color: var(--muted);
+		padding-bottom: 0.1em;
+		color: rgb(220 198 180 / 0.45);
 		text-decoration: none;
 		border-bottom: 3px solid transparent; /* every tab has the border, so they're all the same height */
+		transition: color 0.15s;
 	}
-	.tabs a:hover {
+	.tabs a:hover,
+	.tabs a:focus-visible {
 		color: var(--paper);
 	}
 	.tabs a[aria-current='page'] {
