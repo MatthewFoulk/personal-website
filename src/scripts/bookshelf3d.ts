@@ -260,7 +260,10 @@ export function createBookshelf(
 
 	function layoutBooks(order: ShelfBook[]) {
 	const placed: Placed[] = [];
-	const rowRandom = seededRandom(8); // seed picked because the first shelves (seen first) show a good mix of styles
+	// How full each shelf is and how its books stand (all upright, one leaning at an end, a gap in the middle…).
+	// Plain Math.random, so every layout (each sort, filter, or new visit) gets different shelves.
+	// (It used to be a fixed seed, which gave shelf 1, 2, 3… the same pattern every time, whatever books were on it.)
+	const rowRandom = Math.random;
 
 	// Upright books, left to right from `start`. Returns where the last one ends.
 	const standLeftToRight = (group: ShelfBook[], row: number, start: number) => {
