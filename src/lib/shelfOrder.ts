@@ -9,9 +9,10 @@ type Sortable = {
 	seriesNumber?: number;
 	finished?: string; // "2026-10-26": dates written this way sort correctly as plain text
 	rating?: number;
+	pages?: number;
 };
 
-export type SortMode = 'random' | 'read' | 'author' | 'title';
+export type SortMode = 'random' | 'read' | 'author' | 'title' | 'pages';
 
 // The first one is the default.
 export const SORT_MODES: { value: SortMode; label: string }[] = [
@@ -19,6 +20,7 @@ export const SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'read', label: 'Date read' },
 	{ value: 'author', label: 'Author' },
 	{ value: 'title', label: 'Title' },
+	{ value: 'pages', label: 'Page count' },
 ];
 
 // "Brandon Sanderson" -> "Sanderson". A trailing "Jr." or "III" is skipped ("Bill Martin Jr." -> "Martin").
@@ -59,6 +61,10 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 	if (mode === 'title') {
 		// A–Z. { numeric: true } puts "Book 2" before "Book 10".
 		return sorted.sort((a, b) => filingTitle(a.title).localeCompare(filingTitle(b.title), undefined, { numeric: true }));
+	}
+	if (mode === 'pages') {
+		// Longest first; books without a page count go last.
+		return sorted.sort((a, b) => (b.pages ?? -1) - (a.pages ?? -1));
 	}
 	if (mode === 'author') {
 		// By last name, then the full name (two Browns stay apart), then the order I read them in
