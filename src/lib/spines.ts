@@ -35,7 +35,10 @@ export function textColorOn(hex: string) {
 // Books with no cover get a muted color chosen from the title.
 export function fallbackColor(title: string) {
 	const hue = hashOf(title) % 360;
-	return `hsl(${hue} 35% 32%)`;
+	// The old comma style on purpose: Three.js only understands hsl(h, s%, l%). Given the newer
+	// "hsl(h s% l%)" it gives up and uses white, so the book's covers came out white while its spine
+	// (drawn on a canvas, which understands both) was colored.
+	return `hsl(${hue}, 35%, 32%)`;
 }
 
 // Spine size in pixels (the 3D shelf divides by 100 to get scene units).
