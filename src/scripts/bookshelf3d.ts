@@ -453,12 +453,14 @@ export function createBookshelf(
 		const width = book.width * PX;
 		const height = book.height * PX;
 		const depth = Math.min(1.6, height * 0.66); // books are about 2/3 as deep as they are tall
+		// Both covers are the spine color; the front one also gets the cover picture once it loads (see below).
 		const coverMaterial = new THREE.MeshStandardMaterial({ color: book.color, roughness: 0.7 });
+		const backMaterial = new THREE.MeshStandardMaterial({ color: book.color, roughness: 0.7 });
 		const spineTexture = canvasTexture(drawSpine(book, textureScale), renderer);
 		const spineMaterial = new THREE.MeshStandardMaterial({ map: spineTexture, roughness: 0.6 });
 		const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), [
 			coverMaterial,
-			coverMaterial,
+			backMaterial,
 			pages,
 			pages,
 			spineMaterial,
@@ -670,6 +672,29 @@ export function createBookshelf(
 		renderer.render(scene, camera);
 	}
 	requestAnimationFrame(frame);
+
+	// --- Cover pictures on the books' sides. You only see them where a book's side is showing (the end of a
+	// row, next to a gap, a book leaning), and always at a sharp angle, so these are small copies of the covers
+	// (public/covers/small/, made by scripts/make-shelf-covers.js): the full-size ones would use ~180 MB of
+	// graphics memory, too much for phones. Loaded a moment after the shelf first appears, so they don't slow
+	// that down; each book switches from plain color to its picture as its image arrives.
+	// Only the front cover gets it: with the spine facing out, the front cover is the book's right side (so
+	// it shows on books left of the camera); the back cover, on the left side, stays the spine color.
+	setTimeout(() => {
+		const loader = new THREE.TextureLoader();
+		for (const mesh of bookMeshes) {
+			const { book } = mesh.userData as BookMeshData;
+			if (!book.cover) continue; // books with no cover keep their plain color
+			loader.load(book.cover.replace('/covers/', '/covers/small/'), (texture) => {
+				texture.colorSpace = THREE.SRGBColorSpace;
+				texture.anisotropy = renderer.capabilities.getMaxAnisotropy(); // stays sharp at a steep angle
+				const cover = (mesh.material as THREE.MeshStandardMaterial[])[0];
+				cover.map = texture;
+				cover.color.set('#ffffff'); // don't tint the picture with the spine color
+				cover.needsUpdate = true;
+			});
+		}
+	}, 500);
 
 	// --- Re-sorting and filtering: show exactly the books in `order`, in that order.
 	// The shuffle, for each book that stays on the shelf but moves (books that end up exactly where they
