@@ -493,12 +493,23 @@ export function createBookshelf(
 	let worldPerPixel = 0.01;
 	let visibleHeight = 6;
 	// The canvas is about screen-sized (it's sticky inside the tall "stage", see the page's CSS); measure it.
+	// While a book is open the camera must hold still: the open book's place was worked out from the camera
+	// as it was when the book was tapped. On phones the browser's toolbars slide in and out as the page
+	// scrolls, which resizes the canvas; moving the camera then made the open book far too big and off-centre.
+	// So while a book is open, a resize only updates the picture's shape; the rest waits until it closes.
+	let holdCamera = false;
+	let resizeWaiting = false;
 	function resize() {
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		if (!width || !height) return; // hidden (list view): resized again when it comes back
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
+		if (holdCamera) {
+			camera.updateProjectionMatrix();
+			resizeWaiting = true;
+			return;
+		}
 		// Distance so the whole bookcase (plus a margin) fits across the screen.
 		const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
 		const fitWidth = outerWidth + 1.2;
@@ -554,6 +565,7 @@ export function createBookshelf(
 			const scroll = { y: window.scrollY };
 			gsap.to(scroll, { y: target, duration: 0.5, ease: 'power2.inOut', onUpdate: () => window.scrollTo(0, scroll.y) });
 		}
+		holdCamera = true; // from this moment, not just from the next frame
 		opener.open(mesh, viewY);
 	}
 
@@ -564,11 +576,25 @@ export function createBookshelf(
 		if (opener.isActive()) {
 			opener.handleClick(raycaster);
 		} else if (!shuffling) {
-			const hit = raycaster.intersectObjects(shownMeshes(), false)[0];
+			let hit = raycaster.intersectObjects(shownMeshes(), false)[0];
+			// A fingertip is much less exact than a mouse, and spines on the phone shelf are thin: if a tap
+			// lands in a gap or just off a spine, try a little to each side (nearest first).
+			if (!hit && touch(event)) {
+				for (const dx of [-8, 8, -16, 16]) {
+					raycaster.setFromCamera(toCanvas(event.clientX + dx, event.clientY, new THREE.Vector2()), camera);
+					hit = raycaster.intersectObjects(shownMeshes(), false)[0];
+					if (hit) break;
+				}
+			}
 			if (hit) openBook(hit.object as THREE.Mesh);
 		}
-		if ((event as PointerEvent).pointerType === 'touch') mouse = null; // no lingering "hover" after a tap
+		if (touch(event)) mouse = null; // no lingering "hover" after a tap
 	});
+	// Was this click a tap? (Older Safari doesn't say which kind of pointer clicked; then go by the device.)
+	const touch = (event: MouseEvent) =>
+		'pointerType' in event && (event as PointerEvent).pointerType
+			? (event as PointerEvent).pointerType === 'touch'
+			: matchMedia('(pointer: coarse)').matches;
 
 	function updateHover() {
 		if (mouse) toCanvas(mouse.x, mouse.y, pointer);
@@ -592,10 +618,19 @@ export function createBookshelf(
 	function frame() {
 		requestAnimationFrame(frame);
 		if (paused) return;
+		// While a book is open, the camera stays exactly where it was when it was tapped (see resize()),
+		// even if the page scrolls underneath. Once it's closed, catch up on any resize that waited.
+		holdCamera = opener.isActive();
+		if (!holdCamera && resizeWaiting) {
+			resizeWaiting = false;
+			resize();
+		}
 		// Camera follows the page scroll.
-		const topY = caseTop + 0.9 - visibleHeight / 2;
-		const y = topY - stageProgress() * worldPerPixel;
-		viewY = y;
+		if (!holdCamera) {
+			const topY = caseTop + 0.9 - visibleHeight / 2;
+			viewY = topY - stageProgress() * worldPerPixel;
+		}
+		const y = viewY;
 		// The camera sways toward the mouse, except while a book is open (then it holds still).
 		const swaying = !opener.isActive() && pointer.x <= 1;
 		tilt.x += ((swaying ? pointer.x : 0) * 0.25 - tilt.x) * 0.05;

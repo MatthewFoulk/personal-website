@@ -404,6 +404,9 @@ const thisYear = new Date().getFullYear();
 		width: 100%;
 		height: 100vh;
 		height: 100svh; /* phones: the screen height without the browser's bars, so it doesn't jump */
+		/* Phones: no double-tap zoom on the shelf (two quick taps on books would zoom the whole page in).
+		   Scrolling and two-finger pinch zoom still work. */
+		touch-action: manipulation;
 	}
 	.shelf-toolbar {
 		display: flex;
