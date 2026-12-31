@@ -8,11 +8,28 @@ export function hashOf(text: string) {
 	return hash;
 }
 
-// Pick dark or light text, whichever is readable on the spine color.
+const DARK_TEXT = '#1d1a16';
+const LIGHT_TEXT = '#f4efe4';
+
+// How bright a color is to the eye, from 0 (black) to 1 (white): the "relative luminance" used by the
+// web's accessibility guidelines. Screen values aren't proportional to light, so each one is converted first.
+function luminance(hex: string) {
+	const [r, g, b] = [1, 3, 5]
+		.map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+		.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// How far apart two colors are in brightness: 1:1 (the same) up to 21:1 (black on white).
+function contrast(a: string, b: string) {
+	const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (light + 0.05) / (dark + 0.05);
+}
+
+// Pick dark or light text, whichever stands out more from the spine color.
+// (Mid-bright colors like orange or gold read better with dark text than white, though they look "strong".)
 export function textColorOn(hex: string) {
-	const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-	const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255; // how bright it looks to the eye
-	return brightness > 0.6 ? '#1d1a16' : '#f4efe4';
+	return contrast(hex, DARK_TEXT) >= contrast(hex, LIGHT_TEXT) ? DARK_TEXT : LIGHT_TEXT;
 }
 
 // Books with no cover get a muted color chosen from the title.
@@ -36,6 +53,6 @@ export function spineStyle(book: { title: string; series?: string; pages?: numbe
 	return {
 		...spineSize(book.title, book.pages, book.series),
 		color: book.spineColor ?? fallbackColor(book.title),
-		textColor: book.spineColor ? textColorOn(book.spineColor) : '#f4efe4',
+		textColor: book.spineColor ? textColorOn(book.spineColor) : LIGHT_TEXT, // the fallback colors are all dark
 	};
 }
