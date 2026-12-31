@@ -7,9 +7,9 @@ isbn: "9780786856862"
 pages: 279
 published: 2006
 goodreadsId: 28186
-summary: "After a year spent trying to prevent a catastropic war among the Greek gods, Percy Jackson finds his seventh-grade school year unnervingly quiet. His biggest problem is dealing with his new friend, Tyson--a six-foot-three, mentally challenged homeless kid who follows Percy everywhere, making it hard for Percy to have any \"normal\" friends.\n\nBut things don't stay quiet for long. Percy soon discovers there is trouble at Camp Half-Blood: The magical borders which protect Half-Blood Hill have been poisoned by a mysterious enemy, and the only safe haven for demigods is on the verge of being overrun by mythological monsters. To save the camp, Percy needs the help of his best friend, Grover, who has been taken prisoner by the Cyclops Polyphemus on an island somewhere in the Sea of Monsters--the dangerous waters Greek heroes have sailed for millenia--only today, the Sea of Monsters goes by a new name...the Bermuda Triangle.\n\nNow Percy and his friends--Grover, Annabeth, and Tyson--must retrieve the Golden Fleece from the Island of the Cyclopes by the end of the summer or Camp Half-Blood will be destroyed. But first, Percy will learn a stunning new secret about his family--one that makes him question whether being claimed as Poseidon's son is an honor or simply a cruel joke."
-summarySource: "Open Library"
 cover: "/covers/the-sea-of-monsters.jpg"
 coverSource: "Google Books"
 spineColor: "#4e3113"
+summary: "When Camp Half-Blood, the only safe haven for demigods, comes close to being overrun by mythological monsters, Percy must find his best friend Grover, who is a prisoner on an island in the Bermuda Triangle, and then set out to save the Camp."
+summarySource: "Google Books"
 ---

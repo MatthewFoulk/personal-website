@@ -6,9 +6,10 @@ seriesNumber: 3
 pages: 352
 published: 2007
 goodreadsId: 561456
-summary: "When Percy Jackson gets an urgent distress call from his friend Grover, he immediately prepares for battle.  He knows he will need his powerful demigod allies at his side, his trusty bronze sword Riptide, and…a ride from his mom.\n\nThe demigods rush to the rescue to find that Grover has made an important discovery: two powerful half-bloods whose parentage is unknown.  But that’s not all that awaits them.  The titan lord Kronos has devised his most treacherous plot yet, and the young heroes have just fallen prey.\n\nThey’re not the only ones in danger.  An ancient monster has arisen—one rumored to be so powerful it could destroy Olympus—and Artemis, the only goddess who might know how to track it, is missing.  Now Percy and his friends, along with the Hunters of Artemis, have only a week to find the kidnapped goddess and solve the mystery of the monster she was hunting.  Along the way, they must face their most dangerous challenge yet: the chilling prophecy of the titan’s curse."
-summarySource: "Open Library"
 cover: "/covers/the-titans-curse.jpg"
 coverSource: "Google Books"
 spineColor: "#1a1617"
+summary: "When the goddess Artemis is believed to have been kidnapped by a rare and powerful monster, it's up to Percy and his friends to find out what happened."
+summarySource: "Google Books"
+isbn: "9780606021500"
 ---

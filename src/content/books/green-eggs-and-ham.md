@@ -5,9 +5,9 @@ isbn: "9780394800165"
 pages: 64
 published: 1960
 goodreadsId: 23772
-summary: "Sam-I-am tries to persuade the character in the top hat to try green eggs and ham.\n “Do you like green eggs and ham?” asks Sam-I-am in this Beginner Book by Dr. Seuss. In a house or with a mouse? In a boat or with a goat? On a train or in a tree? Sam keeps asking persistently. With unmistakable characters and signature rhymes, Dr. Seuss’s beloved favorite has cemented its place as a children’s classic. In this most famous of cumulative tales, the list of places to enjoy green eggs and ham, and friends to enjoy them with, gets longer and longer. Follow Sam-I-am as he insists that this unusual treat is indeed a delectable snack to be savored everywhere and in every way."
-summarySource: "Open Library"
 cover: "/covers/green-eggs-and-ham.jpg"
 coverSource: "Apple Books"
 spineColor: "#f47634"
+summary: "One of The Atlantic’s 65 Essential Children’s Books\n\nI do not like\ngreen eggs and ham.\nI do not like them,\nSam-I-am.\n\nWith unforgettable characters and signature rhymes, Dr. Seuss’s beloved favorite has cemented its place as a children’s classic. Kids will love the terrific tongue twisters as the list of places to enjoy green eggs and ham gets longer and longer...and they might even find themselves craving something new!\n\nBeginner Books are fun, funny, and easy to read! Launched by Dr. Seuss in 1957 with the publication of The Cat in the Hat, this beloved early reader series motivates children to read on their own by using simple words with illustrations that give clues to their meaning. Featuring a combination of kid appeal, supportive vocabulary, and bright, cheerful art, Beginner Books will encourage a love of reading in children ages 3–7."
+summarySource: "Apple Books"
 ---

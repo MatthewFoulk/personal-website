@@ -7,9 +7,9 @@ finished: 2026-03-23
 pages: 428
 published: 2025
 goodreadsId: 222034397
-summary: "Spanning the genres of fantasy and science fiction, this collection features stories from beyond the bounds of Brandon Sanderson's Cosmere universe.\n\nAlong with the never-before-seen novella 'Moment Zero', Tailored Realities will include 'Snapshot', 'Perfect State', 'Defending Elysium' (a novella set within the world of Skyward), and five other stories that were originally published individually elsewhere - never before collected into one volume, and many never before available in print."
-summarySource: "Open Library"
 cover: "/covers/tailored-realities.jpg"
 coverSource: "Apple Books"
 spineColor: "#4f6e8b"
+summary: "From futuristic detective thrillers to inventive space opera, superhero action, high-tech fantasy, and beyond, these gripping standalone reads have never before been gathered into one volume, with many available here in print for the first time.\n\nAlong with the thrilling new science fiction novella \"Moment Zero,\" this collection includes:\n• “Snapshot”\n• “Perfect State”\n• “Defending Elysium” (from the world of Skyward)\n• “Firstborn”\n• “Mitosis” (from the world of the Reckoners)\n• and four other stories\n\nAlso including author’s notes and stunning interior illustrations for each story, this visionary collection is a must-read whether you’re new to Sanderson or a longtime fan.\n\nAt the Publisher's request, this title is being sold without Digital Rights Management Software (DRM) applied."
+summarySource: "Apple Books"
 ---

@@ -6,9 +6,10 @@ finished: 2020-08-17
 pages: 83
 published: 2011
 goodreadsId: 18869177
-summary: "\"Most forms of private vice and public evil are kindled and sustained by lies. Acts of adultery and other personal betrayals, financial fraud, government corruption--even murder and genocide--generally require an additional moral defect: a willingness to lie. In [this book] ... Harris argues that we can radically simplify our lives and improve society by merely telling the truth in situations where others often lie\"--Dust jacket flap."
-summarySource: "Open Library"
 cover: "/covers/lying.jpg"
 coverSource: "Apple Books"
 spineColor: "#fefefd"
+summary: "As it was in Anna Karenina, Madame Bovary, and Othello, so it is in life. Most forms of private vice and public evil are kindled and sustained by lies. Acts of adultery and other personal betrayals, financial fraud, government corruption—even murder and genocide—generally require an additional moral defect: a willingness to lie.\n\nIn Lying, best-selling author and neuroscientist Sam Harris argues that we can radically simplify our lives and improve society by merely telling the truth in situations where others often lie. He focuses on \"white\" lies—those lies we tell for the purpose of sparing people discomfort—for these are the lies that most often tempt us. And they tend to be the only lies that good people tell while imagining that they are being good in the process."
+summarySource: "Apple Books"
+isbn: "9781940051017"
 ---

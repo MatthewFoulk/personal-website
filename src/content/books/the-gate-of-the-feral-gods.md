@@ -8,9 +8,10 @@ finished: 2024-11-25
 pages: 586
 published: 2021
 goodreadsId: 57905101
-summary: "New Achievement! Total, Utter Failure.\n\nYou failed a quest less than five minutes after you received it. Now that’s talent.\n\nA floating fortress occupied by warrior gnomes. A castle made of sand. A derelict submarine guarded by malfunctioning machines. A haunted crypt surrounded by lethal traps.\n\nIt was supposed to be easy. One bubble. Four castles. Fifteen days. Capture each one, and the stairwell is unlocked.\n\nHere's the thing. It's never easy. Carl and his team can't go it alone. Not this time. They must rely on the help of the low-level, I-can't-believe-these-idiots-are-still-alive crawlers trapped in the bubble with them. But can they be trusted?\n\nWelcome, Crawler. Welcome to the fifth floor of the dungeon."
-summarySource: "Open Library"
 cover: "/covers/the-gate-of-the-feral-gods.jpg"
 coverSource: "Apple Books"
 spineColor: "#f1f86f"
+summary: "Neues Achievement! Totalversager.\n\nFünf Minuten nach Erhalt der Quest hast du sie schon versemmelt. Du Genie.\n\nBelohnung: Eine Burg aus Sand. Ein ausgemustertes U-Boot. Eine Krypta voller tödlicher Fallen und eine fliegende Festung mit Kriegergnomen.\n\nUnd fünfzehn Tage Zeit, um die vier Zonen zu erobern. Dieses Mal sind Carl und Donut allerdings nicht allein, sondern haben ein Team um sich versammelt, mit dem sie das nächste Level erreichen wollen. Chaotisch, kompetenzfrei und kurz vor dem Durchdrehen versuchen sie, der KI stets einen Schritt voraus zu sein. Wie immer mit gemischten Ergebnissen.\n\n»The Gate of the Feral Gods« ist der vierte Teil der legendären LitRPG-Serie \"Dungeon Crawler Carl\".\n\nBand 1: Dungeon Crawler Carl\n\nBand 2: Carl's Doomsday Scenario\n\nBand 3: The Anarchist's Cookbook\n\nBand 4: The Gate of the Feral Gods\n\nBand 5: The Butcher's Masquerade"
+summarySource: "Apple Books"
+isbn: "9780593955970"
 ---

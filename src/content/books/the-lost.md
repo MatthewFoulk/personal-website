@@ -7,9 +7,9 @@ isbn: "9780099567745"
 pages: 352
 published: 2014
 goodreadsId: 18070688
-summary: "\"Magical teen siblings Whit and Wisty Allgood struggle against a mounting public opposition to magic and a brutal crime wave led by a powerful wizard intent on ruling the City\"--\n\nMagical teen siblings Whit and Wisty struggle against mounting public opposition to magic and a brutal crime wave led by a powerful wizard intent on ruling the City. The plot contains profanity and graphic violence. The coauthor is Emily Raymond. Book #5"
-summarySource: "Open Library"
 cover: "/covers/the-lost.jpg"
 coverSource: "Apple Books"
 spineColor: "#050504"
+summary: "Whit and Wisty Allgood have fought and defeated their world's most pernicious threats: the evil dictator, The One Who Is The One, as well as his wicked father and son. But just as the heroic witch and wizard start to settle into their new roles in governance, a deadly crime wave grips their city, with all signs pointing to a magical mastermind every bit as powerful and heartless as The One.\n\nNow the siblings find themselves persecuted as the city turns against all those who possess magic. They're questioning everything, including each other and their abilities. Can they confront the citizens' growing hostility and their own doubts in time to face the new enemy barreling toward their gates?"
+summarySource: "Apple Books"
 ---

@@ -13,4 +13,5 @@ summarySource: "Open Library"
 cover: "/covers/this-inevitable-ruin.jpg"
 coverSource: "Google Books"
 spineColor: "#76cab3"
+isbn: "9780241829936"
 ---

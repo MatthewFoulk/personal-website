@@ -5,9 +5,9 @@ isbn: "9780394820378"
 pages: 256
 published: 1961
 goodreadsId: 378
-summary: "The Phantom Tollbooth is a children's fantasy adventure novel written by Norton Juster with illustrations by Jules Feiffer. It was published in 1961 by Random House (USA). It tells the story of a bored young boy named Milo who unexpectedly receives a magic tollbooth one afternoon and, having nothing better to do, drives through it in his toy car, transporting him to the Kingdom of Wisdom, once prosperous but now troubled. There, he acquires two faithful companions, a dog named Tock and the Humbug, and goes on a quest to restore to the kingdom its exiled princesses—named Rhyme and Reason—from the Castle in the Air. In the process, he learns valuable lessons, finding a love of learning. The text is full of puns and wordplay, such as when Milo unintentionally jumps to Conclusions, an island in Wisdom, thus exploring the literal meanings of idioms."
-summarySource: "Open Library"
 cover: "/covers/the-phantom-tollbooth.jpg"
 coverSource: "Apple Books"
 spineColor: "#17508b"
+summary: "With almost 5 million copies sold in the 60 years since it was published, generations of readers have journeyed with Milo to the Lands Beyond in this beloved classic.\n\nEnriched by Jules Feiffer’s splendid illustrations, the wit, wisdom, and wordplay of Norton Juster’s offbeat fantasy are as beguiling as ever. For Milo, everything’s a bore. When a tollbooth mysteriously appears in his room, he drives through only because he’s got nothing better to do. But on the other side, things seem different. Milo visits the Island of Conclusions (you get there by jumping), learns about time from a ticking watchdog named Tock, and even embarks on a quest to rescue Rhyme and Reason.\n\nSomewhere along the way, Milo realizes something astonishing. Life is far from dull. In fact, it’s exciting beyond his wildest dreams!"
+summarySource: "Apple Books"
 ---

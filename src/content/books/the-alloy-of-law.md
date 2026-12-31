@@ -9,9 +9,9 @@ finished: 2022-01-01
 pages: 325
 published: 2011
 goodreadsId: 10803121
-summary: "Three hundred years after the events of the Mistborn trilogy, Scadrial is now on the verge of modernity, with railroads to supplement the canals, electric lighting in the streets and the homes of the wealthy, and the first steel-framed skyscrapers racing for the clouds.\n\nKelsier, Vin, Elend, Sazed, Spook, and the rest are now part of history—or religion. Yet even as science and technology are reaching new heights, the old magics of Allomancy and Feruchemy continue to play a role in this reborn world. Out in the frontier lands known as the Roughs, they are crucial tools for the brave men and women attempting to establish order and justice.\n\nOne such is Waxillium Ladrian, a rare Twinborn who can Push on metals with his Allomancy and use Feruchemy to become lighter or heavier at will.\n\nAfter twenty years in the Roughs, Wax has been forced by family tragedy to return to the metropolis of Elendel. Now he must reluctantly put away his guns and assume the duties and dignity incumbent upon the head of a noble house. Or so he thinks, until he learns the hard way that the mansions and elegant tree-lined streets of the city can be even more dangerous than the dusty plains of the Roughs."
-summarySource: "Open Library"
 cover: "/covers/the-alloy-of-law.jpg"
 coverSource: "Apple Books"
 spineColor: "#cf6c31"
+summary: "Three hundred years after the events of the Mistborn trilogy, Kelsier and Vin have passed into the realm of history and myth, and the world of Scadrial is on the verge of modernity. In the frontier lands known as the Roughs, the old magics are a crucial tool for those who establish order and justice.\n\nOne such is Waxillium Ladrian, a rare Twinborn, who can Push on metals with his Allomancy and use Feruchemy to become lighter or heavier at will. After twenty years in the Roughs, tragedy has driven Wax back to the metropolis of Elendel. Now he must reluctantly put away his guns and assume the duties of the head of a noble house. But when a gang of Allomancers turn to train robbery and kidnapping, Wax will soon learn that the mansions and elegant tree-lined streets of the city can be more dangerous than the dusty plains of the Roughs."
+summarySource: "Apple Books"
 ---

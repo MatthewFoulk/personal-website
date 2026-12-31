@@ -9,9 +9,9 @@ finished: 2022-01-01
 pages: 541
 published: 2006
 goodreadsId: 68428
-summary: "For a thousand years ashes have fallen from the sky.  For a thousand years nothing has flourished.  For a thousand years the skaa have been enslaved and live in misery, mired in inevitable fear.  For a thousand years the Lord Ruler has reigned with absolute power, ruling thanks to terror, his powers and his immortality, aided by \"benders\" and \"inquisitors\", along with the powerful magic of Allomancy."
-summarySource: "Open Library"
 cover: "/covers/mistborn.jpg"
 coverSource: "Apple Books"
 spineColor: "#8f504d"
+summary: "Now with over 10 million copies sold, The Mistborn Series has the thrills of a heist story, the twistiness of political intrigue, and the epic scale of a landmark fantasy saga.\n\nOnce, a hero arose to save the world. He failed.\n\nEver since, the world has been a wasteland of ash and mist controlled by the immortal emperor known as the Lord Ruler.\n\nBut hope survives. A new uprising is forming, one built around the ultimate caper, the cunning of a brilliant criminal mastermind, and the determination of an unlikely heroine: a street urchin who must learn to master the power of a Mistborn."
+summarySource: "Apple Books"
 ---

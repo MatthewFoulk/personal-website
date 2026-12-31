@@ -6,9 +6,10 @@ finished: 2022-12-04
 pages: 371
 published: 1987
 goodreadsId: 455373
-summary: "Sphere is a 1987 novel by Michael Crichton, his sixth novel under his own name and his sixteenth overall.\n\nThe story follows Norman Johnson, a psychologist engaged by the United States Navy, who joins a team of scientists assembled to examine a spacecraft of unknown origin discovered on the bottom of the Pacific Ocean. The novel begins as a science fiction story but quickly transforms into a psychological thriller, developing into an exploration of the nature of the human imagination."
-summarySource: "Open Library"
 cover: "/covers/sphere.jpg"
 coverSource: "Apple Books"
 spineColor: "#0b0d0f"
+summary: "From the author of Jurassic Park, Timeline, and Congo comes a psychological thriller about a group of scientists who investigate a spaceship discovered on the ocean floor.\n\nIn the middle of the South Pacific, a thousand feet below the surface, a huge vessel is unearthed. Rushed to the scene is a team of American scientists who descend together into the depths to investigate the astonishing discovery. What they find defies their imaginations and mocks their attempts at logical explanation. It is a spaceship, but apparently it is undamaged by its fall from the sky. And, most startling, it appears to be at least three hundred years old, containing a terrifying and destructive force that must be controlled at all costs."
+summarySource: "Apple Books"
+isbn: "9780307816481"
 ---

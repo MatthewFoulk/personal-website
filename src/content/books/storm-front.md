@@ -9,9 +9,9 @@ finished: 2024-02-09
 pages: 355
 published: 2000
 goodreadsId: 47212
-summary: "The novels of the Dresden Files have become synonymous with action-packed urban fantasy and non-stop fun. Storm Front is Jim Butcher's first novel and introduces his most famous and popular character-Harry Dresden, wizard for hire.For his first case, Harry is called in to consult on a grisly double murder committed with the blackest of magic. At first, the less-than-solvent Harry's eyes light up with dollar signs. But where there's black magic, there's a black mage. Now, that black mage knows Harry's name. And things are about to get very...interesting."
-summarySource: "Open Library"
 cover: "/covers/storm-front.jpg"
 coverSource: "Apple Books"
 spineColor: "#0d0907"
+summary: "As a professional wizard, Harry Dresden knows firsthand that the “everyday” world is actually full of strange and magical things—and most of them don’t play well with humans. And those that do enjoy playing with humans far too much. He also knows he’s the best at what he does. Technically, he’s the only at what he does. But even though Harry is the only game in town, business—to put it mildly—stinks.\n\nSo when the Chicago P.D. bring him in to consult on a double homicide committed with black magic, Harry's seeing dollar signs. But where there's black magic, there's a black mage behind it. And now that mage knows Harry's name..."
+summarySource: "Apple Books"
 ---

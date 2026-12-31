@@ -5,9 +5,9 @@ isbn: "9780743477543"
 pages: 298
 published: 1595
 goodreadsId: 1622
-summary: "One night two young couples run into an enchanted forest in an attempt to escape their problems. But these four humans do not realize that the forest is filled with fairies and hobgoblins who love making mischief. When Oberon, the Fairy King, and his loyal hobgoblin servant, Puck, intervene in human affairs, the fate of these young couples is magically and hilariously transformed. Like a classic fairy tale, this retelling of William Shakespeare's most beloved comedy is perfect for older readers who will find much to treasure and for younger readers who will love hearing the story read aloud."
-summarySource: "Open Library"
 cover: "/covers/a-midsummer-nights-dream.jpg"
 coverSource: "Apple Books"
 spineColor: "#080a0a"
+summary: "In A Midsummer Nights Dream, Shakespeare stages the workings of love. Theseus and Hippolyta, about to marry, are figures from mythology. In the woods outside Theseuss Athens, two young men and two young women sort themselves out into couplesbut not before they form first one love triangle, and then another.Also in the woods, the king and queen of fairyland, Oberon and Titania, battle over custody of an orphan boy; Oberon uses magic to make Titania fall in love with a weaver named Bottom, whose head is temporarily transformed into that of a donkey by a hobgoblin or puck, Robin Goodfellow. Finally, Bottom and his companions ineptly stage the tragedy of Pyramus and Thisbe."
+summarySource: "Apple Books"
 ---

@@ -8,9 +8,9 @@ rating: 4
 pages: 985
 published: 2005
 goodreadsId: 7315573
-summary: "It is 1911. The Coronation Day of King George V. The Williams, a Welsh coal-mining family, is linked by romance and enmity to the Fitzherberts, aristocratic coal-mine owners. Lady Maud Fitzherbert falls in love with Walter von Ulrich, a spy at the German Embassy in London. Their destiny is entangled with that of an ambitious young aide to U.S. President Woodrow Wilson and to two orphaned Russian brothers, whose plans to emigrate to America fall foul of war, conscription and revolution.\n\nFive families, American, German, Russian, English, and Welsh, move through the dramas of the First World War, the Russian Revolution, and the struggle for women's suffrage. The plot contains profanity, graphic sexual situations, and violence. Book #1"
-summarySource: "Open Library"
 cover: "/covers/fall-of-giants.jpg"
 coverSource: "Apple Books"
 spineColor: "#d78a4d"
+summary: "Ken Follett’s magnificent historical epic begins as five interrelated families move through the momentous dramas of the First World War, the Russian Revolution, and the struggle for women’s suffrage.\n\nA thirteen-year-old Welsh boy enters a man’s world in the mining pits. . . . An American law student rejected in love finds a surprising new career in Woodrow Wilson’s White House. . . . A housekeeper for the aristocratic Fitzherberts takes a fateful step above her station, while Lady Maud Fitzherbert herself crosses deep into forbidden territory when she falls in love with a German spy. . . . And two orphaned Russian brothers embark on radically different paths when their plan to emigrate to America falls afoul of war, conscription, and revolution.\n\nFrom the dirt and danger of a coal mine to the glittering chandeliers of a palace, from the corridors of power to the bedrooms of the mighty, Fall of Giants takes us into the inextricably entangled fates of five families—and into a century that we thought we knew, but that now will never seem the same again. . . ."
+summarySource: "Apple Books"
 ---

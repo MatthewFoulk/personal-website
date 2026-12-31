@@ -21,7 +21,8 @@ const books = defineCollection({
 		published: z.number().int().optional(), // original publication year
 		goodreadsId: z.number().int().optional(), // only on imported books; used to match files to the Goodreads export
 		summary: z.string().optional(),
-		summarySource: z.string().optional(),
+		summarySource: z.string().optional(), // "Apple Books", "Google Books", "Open Library", or "manual" (written by hand; scripts leave it alone)
+		isbn: z.string().optional(), // used by the scripts to look the book up exactly
 		cover: z.string().optional(), // path to the image in public/, e.g. "/covers/the-will-of-the-many.jpg"
 		coverSource: z.string().optional(), // where the cover came from: "Apple Books", "Google Books", or "manual" (picked by hand; scripts leave it alone)
 		spineColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), // e.g. "#31548e"; picked from the cover, can be changed by hand

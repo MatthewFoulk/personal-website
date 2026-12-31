@@ -7,9 +7,9 @@ finished: 2026-05-04
 pages: 456
 published: 2022
 goodreadsId: 59808603
-summary: "When pioneering marine biologist Dr. Ha Nguyen is offered the chance to travel to the remote Con Dao Archipelago to investigate a highly intelligent, dangerous octopus species, she doesn't pause long enough to look at the fine print. DIANIMA - a transnational tech corporation best known for its groundbreaking work in artificial intelligence - has purchased the islands, evacuated their population and sealed the archipelago off from the world so that Nguyen can focus on her research.\n\nBut the stakes are high: the octopuses hold the key to unprecedented breakthroughs in extrahuman intelligence and there are vast fortunes to be made by whoever can take advantage of their advancements. And no one has yet asked the octopuses what they think. And what they might do about it."
-summarySource: "Open Library"
 cover: "/covers/the-mountain-in-the-sea.jpg"
 coverSource: "Apple Books"
 spineColor: "#096559"
+summary: "Humankind discovers intelligent life in an octopus species with its own language and culture, and sets off a high-stakes global competition to dominate the future.\n\nThe transnational tech corporation DIANIMA has sealed off the remote Con Dao Archipelago, where a species of octopus has been discovered that may have developed its own language and culture. The marine biologist Dr. Ha Nguyen, who has spent her life researching cephalopod intelligence, will do anything for the chance to study them. She travels to the islands to join DIANIMA’s team: a battle-scarred securityagent and the world’s first (and possibly last) android.\n\nThe octopuses hold the key to unprecedented breakthroughs in extrahuman intelligence. As Dr. Nguyen struggles to communicate with the newly discovered species, forces larger than DIANIMA close in to seize the octopuses for themselves.\n\nBut no one has yet asked the octopuses what they think. Or what they might do about it.\n\nA near-future thriller, a meditation on the nature of consciousness, and an eco-logical call to arms, Ray Nayler’s dazzling literary debut The Mountain in the Sea is a mind-blowing dive into the treasure and wreckage of humankind’s legacy."
+summarySource: "Apple Books"
 ---

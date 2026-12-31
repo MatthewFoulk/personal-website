@@ -8,11 +8,12 @@ finished: 2021-05-30
 pages: 193
 published: 1979
 goodreadsId: 386162
-summary: "The Hitchhiker's Guide to the Galaxy is the first of six books in the Hitchhiker's Guide to the Galaxy comedy science fiction \"hexalogy\" by Douglas Adams. The novel is an adaptation of the first four parts of Adams's radio series of the same name. The novel was first published in London on 12 October 1979. It sold 250,000 copies in the first three months.\n\nThe namesake of the novel is The Hitchhiker's Guide to the Galaxy, a fictional guide book for hitchhikers (inspired by the Hitch-hiker's Guide to Europe) written in the form of an encyclopaedia."
-summarySource: "Open Library"
 cover: "/covers/the-hitchhikers-guide-to-the-galaxy.jpg"
 coverSource: "Apple Books"
 spineColor: "#241a47"
+summary: "It’s an ordinary Thursday morning for Arthur Dent . . . until his house gets demolished. The Earth follows shortly after to make way for a new hyperspace express route, and Arthur’s best friend has just announced that he’s an alien.\n\nAfter that, things get much, much worse.\n\nWith just a towel, a small yellow fish, and a book, Arthur has to navigate through a very hostile universe in the company of a gang of unreliable aliens. Luckily the fish is quite good at languages. And the book is The Hitchhiker’s Guide to the Galaxy . . . which helpfully has the words DON’T PANIC inscribed in large, friendly letters on its cover.\n\nDouglas Adams’s mega-selling pop-culture classic sends logic into orbit, plays havoc with both time and physics, offers up pithy commentary on such things as ballpoint pens, potted plants, and digital watches . . . and, most important, reveals the ultimate answer to life, the universe, and everything.\n\nNow, if you could only figure out the question. . . ."
+summarySource: "Apple Books"
+isbn: "9780434023394"
 ---
 
 ## Review

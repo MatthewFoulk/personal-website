@@ -8,9 +8,9 @@ finished: 2024-11-10
 pages: 534
 published: 2021
 goodreadsId: 57001971
-summary: "Welcome to the Gun Show!\n\nThe top ten list is populated. The sponsorship program is open. The difficulty is ramping up. The first three floors were nothing compared to what Carl and Donut now face.\n\nThe Iron Tangle. An impossibly-complicated subway system built out of the world's subterranean railway systems, all combined and then tied together into a knot. Up is down. Down is up. Close is far. The cars are filled with monsters, the railway stations are less than safe, and the exit is always just a few stops away.\n\nBut there is hope. For the first time, the crawlers are all working together. The loot is better than ever. And the secret to unraveling it all may be hidden in the pages of a seemingly-useless book. Welcome, crawlers. Welcome to the fourth floor of the dungeon."
-summarySource: "Open Library"
 cover: "/covers/the-dungeon-anarchists-cookbook.jpg"
 coverSource: "Apple Books"
 spineColor: "#f43a21"
+summary: "The Anarchist's Cookbook ist Band 3 der irrwitzigen LitRPG-Serie von Kultautor Matt Dinniman.\n\nWillkommen, Crawler, im vierten Level des Dungeons.\n\nDas Sponsoring-Programm ist eröffnet, und der Schwierigkeitsgrad zieht an. Die ersten drei Level waren ein Witz im Vergleich zu dem, was Carl und Donut jetzt erwartet: Ein unglaublich kompliziertes U-Bahn-System, das aus den gesamten unterirdischen Schienennetzen der Welt kombiniert wurde. Oben ist unten. Nah ist fern. Die Waggons sind vollgestopft mit Monstern, die Bahnhöfe alles andere als sicher und der Ausgang ist immer ein paar Haltestellen zu viel entfernt.\n\nAber es gibt Hoffnung. Zum ersten Mal arbeiten die Crawler zusammen. Und das Geheimnis, wie man dieses ganze Durcheinander entwirrt, könnte auf den Seiten eines scheinbar nutzlosen Buches versteckt sein, dem Anarchist's Cookbook.\n\nBand 1: Dungeon Crawler Carl\n\nBand 2: Carl's Doomsday Scenario"
+summarySource: "Apple Books"
 ---

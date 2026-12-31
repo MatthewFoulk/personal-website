@@ -7,11 +7,11 @@ finished: 2020-08-19
 pages: 221
 published: 2005
 goodreadsId: 99561
-summary: "Before. Miles “Pudge” Halter is done with his safe life at home. His whole life has been one big non-event, and his obsession with famous last words has only made him crave “the Great Perhaps” even more (Francois Rabelais, poet). He heads off to the sometimes crazy and anything-but-boring world of Culver Creek Boarding School, and his life becomes the opposite of safe. Because down the hall is Alaska Young. The gorgeous, clever, funny, sexy, self-destructive, screwed up, and utterly fascinating Alaska Young. She is an event unto herself. She pulls Pudge into her world, launches him into the Great Perhaps, and steals his heart. Then. . . .\n \nAfter. Nothing is ever the same."
-summarySource: "Open Library"
 cover: "/covers/looking-for-alaska.jpg"
 coverSource: "Apple Books"
 spineColor: "#060404"
+summary: "First drink. First prank. First friend. First love.\n\nLast words.\n\nMiles Halter is fascinated by famous last words—and tired of his safe life at home. He leaves for boarding school to seek what the dying poet François Rabelais called the “Great Perhaps.” Much awaits Miles at Culver Creek, including Alaska Young, who will pull Miles into her labyrinth and catapult him into the Great Perhaps.\n\nLooking for Alaska brilliantly chronicles the indelible impact one life can have on another. A modern classic, this stunning debut marked #1 bestselling author John Green’s arrival as a groundbreaking new voice in contemporary fiction.\n\nNewly updated edition includes a brand-new Readers' Guide featuring a Q&A with author John Green"
+summarySource: "Apple Books"
 ---
 
 ## Review

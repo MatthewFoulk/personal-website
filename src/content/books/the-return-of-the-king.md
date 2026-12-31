@@ -9,11 +9,11 @@ finished: 2021-01-09
 pages: 385
 published: 1955
 goodreadsId: 838729
-summary: "THE RETURN OF THE KING, which brings to a close the great epic of war and adventure begun in The Fellowship of the Ring and continued in The Two Towers, is the third and final part of J. R. R. Tolkien's masterpiece, \"The Lord of the Rings.\"\n\nIn these three books, which form one continuous narrative, Tolkien created the saga of the Hobbits of Middle-earth and the great War of the Rings. Praised by such writers and poets as W. H. Auden, Richard Hughes and C. S. Lewis, \"The Lord of the Rings\" - that special world of beauty and terror and meaning - holds a secure place among the books that will live."
-summarySource: "Open Library"
 cover: "/covers/the-return-of-the-king.jpg"
 coverSource: "Apple Books"
 spineColor: "#050504"
+summary: "Continue your journey through Middle-earth... The inspiration for the original series on Prime Video, The Lord of the Rings: The Rings of Power.\n\nThe Return of the King is the third part of J.R.R. Tolkien’s classic epic fantasy adventure The Lord of the Rings.\n\nOne Ring to rule them all, One Ring to find them, One Ring to bring them all and in the darkness bind them.\n\nJ.R.R. Tolkien’s classic high fantasy trilogy The Lord of the Rings, now with a fresh new package for Book 3, The Return of the King.\n\nThe Dark Lord Sauron has risen, and as he unleashes hordes of Orcs to conquer all Middle-earth, hobbits Frodo and Sam struggle deep into his realm on their epic quest into Mordor.\n\nTo defeat Sauron and win the War of the Ring, the One Ring must be destroyed in the fires of Mount Doom. But the way is impossibly hard, and Frodo is weakening. The Ring corrupts all who bear it and Frodo’s time is running out."
+summarySource: "Apple Books"
 ---
 
 ## Review

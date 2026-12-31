@@ -9,9 +9,9 @@ finished: 2025-03-01
 pages: 256
 published: 1952
 goodreadsId: 29581
-summary: "Led by its founding father, the great psychohistorian Hari Seldon, and taking advantage of its superior science and technology, the Foundation has survived the greed and barbarism of its neighboring warrior-planets. Yet now it must face the Empire still the mightiest force in the Galaxy even in its death throes. When an ambitious general determined to restore the Empire's glory turns the vast Imperial fleet toward the Foundation, the only hope for the small planet of scholars and scientists lies in the prophecies of Hari Seldon."
-summarySource: "Open Library"
 cover: "/covers/foundation-and-empire.jpg"
 coverSource: "Apple Books"
 spineColor: "#512a52"
+summary: "The second novel in Isaac Asimov’s classic science-fiction masterpiece, the Foundation series\n\nLed by its founding father, the psychohistorian Hari Seldon, and utilizing science and technology, the Foundation survived the greed and barbarism of its neighboring warrior-planets. Now cleverness and courage may not be enough. For the Empire—the mightiest force in the Galaxy—is even more dangerous in its death throes. Even worse, a mysterious entity called the Mule has appeared with powers beyond anything humanly conceivable. Who—or what—is the Mule? And how is humanity to defend itself against this invulnerable avatar of annihilation?\n\nFilled with nail-biting suspense, nonstop action, and cutting-edge speculation, Foundation and Empire is the story of humanity’s perpetual struggle against the darkness that forever threatens to overwhelm the light—and of how the courage of even a determined few can make all the difference in the universe."
+summarySource: "Apple Books"
 ---

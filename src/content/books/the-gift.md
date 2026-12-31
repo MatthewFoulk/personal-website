@@ -7,9 +7,9 @@ isbn: "9781846054761"
 pages: 333
 published: 2010
 goodreadsId: 7646805
-summary: "Your books, music, and art - BANNED\n\nYou are holding an urgent and vital narrative that reveals the forbidden truth about these perilous times...\n\nThis is the astonishing testimonial of Wisty and Whit Allgood, a sister and brother who were torn from their family in the middle of the night, slammed into prison, and accused of being a witch and wizard.\n\nThey are not alone in their terrifying predicament. Thousands of young people have been kidnapped. Some have been accused; many others remain missing. Their fate is unknown, and the worst is feared - for the ruling regime will stop at nothing to suppress life and liberty, music and books, art and magic... and the pursuit of being a normal teenager. \n\nMost copies of this story have already been seized, shredded, or burned. Read this rare, surviving edition and pass it along with care - before it's too late."
-summarySource: "Open Library"
 cover: "/covers/the-gift.jpg"
 coverSource: "Apple Books"
 spineColor: "#adcbe8"
+summary: "In this jaw-dropping sequel to Witch & Wizard, Whit and Wisty lead the Resistance in facing their most daunting challenge yet.\n\nWhen Whit and Wisty were imprisoned by the wicked forces of the totalitarian regime known as the New Order, they were barely able to escape with their lives. Now part of a hidden community of teens like themselves, Whit and Wisty have established themselves as leaders of the Resistance, willing to sacrifice anything to save kidnapped and imprisoned kids.\n\nNow the villainous leader of the New Order is just a breath away from the ability to control the forces of nature and to manipulate his citizens on the most profound level imaginable: through their minds. There is only one more thing he needs to triumph in his evil quest: the Gifts of Whit and Wisty Allgood. And he will stop at nothing to seize them.\n\nIn this second installment of James Patterson's epic Witch & Wizard series, Whit and Wisty's heart-pounding adventures through the Overworld and Shadowland lead to a spectacular climax and conclusion."
+summarySource: "Apple Books"
 ---

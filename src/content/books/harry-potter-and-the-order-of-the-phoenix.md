@@ -6,9 +6,10 @@ seriesNumber: 5
 pages: 896
 published: 2003
 goodreadsId: 58613451
-summary: "After the Dementors’ attack on his cousin Dudley, Harry knows he is about to become Voldemort’s next target.\n\nAlthough many are denying the Dark Lord’s return, Harry is not alone, and a secret order is gathering at Grimmauld Place to fight against the Dark forces.\n\nMeanwhile, Voldemort’s savage assaults on Harry’s mind are growing stronger every day.\n\nHe must allow Professor Snape to teach him to protect himself before he runs out of time."
-summarySource: "Open Library"
 cover: "/covers/harry-potter-and-the-order-of-the-phoenix.jpg"
 coverSource: "Apple Books"
 spineColor: "#ad360e"
+summary: "Dark times have come to Hogwarts as Harry Potter starts his fifth year. Lord Voldemort has returned, yet the Ministry of Magic refuses to believe Harry and Professor Dumbledore’s warnings. With a new authority taking control at Hogwarts, Harry, Hermione and Ron bring together a secret order of students determined to stand up for what they know is right and learn how to defend themselves against the growing dangers."
+summarySource: "Apple Books"
+isbn: "9781781100530"
 ---
