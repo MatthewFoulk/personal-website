@@ -83,6 +83,15 @@ const decadeBars = decadeKeys.map((decade) => ({
 <ShelvesLayout title="Books · Shelves" viewToggle>
 	<h1 class="visually-hidden">Books</h1>
 
+	<!-- Hide stats / Show stats, at the right end of the title row. The choice is remembered (localStorage),
+	     and applied by this little inline script before the stats are drawn, so they never flash up first. -->
+	<button slot="tabs-end" id="stats-toggle" class="stats-toggle" type="button" aria-controls="stats-section" aria-expanded="true">Hide stats</button>
+	<script is:inline>
+		if (localStorage.getItem('stats') === 'hidden') document.documentElement.classList.add('stats-hidden');
+	</script>
+
+	<div id="stats-section">
+
 	<!-- The big numbers. Most of the stats are also links that filter the shelf below to those books.
 	     They're real links (?year=2026…), so they work without the script too; with it, the page filters in
 	     place instead of reloading (data-filter marks them for the script). -->
@@ -148,6 +157,8 @@ const decadeBars = decadeKeys.map((decade) => ({
 				))}
 			</ul>
 		</div>
+	</div>
+
 	</div>
 
 	<!-- The shelf spans the full window width, so it goes in the layout's "wide" slot (below <main>). -->
@@ -241,6 +252,20 @@ const decadeBars = decadeKeys.map((decade) => ({
 			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../../scripts/bookshelf3d';
 			import { sortBooks, filterBooks, ratingFiltered, reshuffle, type SortMode, type Filters } from '../../../lib/shelfOrder';
+
+			// --- Hide stats / Show stats (the class on <html> hides them; see the inline script near the top).
+			const statsToggle = document.getElementById('stats-toggle')!;
+			function showStatsButton() {
+				const hidden = document.documentElement.classList.contains('stats-hidden');
+				statsToggle.textContent = hidden ? 'Show stats' : 'Hide stats';
+				statsToggle.setAttribute('aria-expanded', String(!hidden));
+			}
+			statsToggle.addEventListener('click', () => {
+				const hidden = document.documentElement.classList.toggle('stats-hidden');
+				localStorage.setItem('stats', hidden ? 'hidden' : 'shown');
+				showStatsButton();
+			});
+			showStatsButton();
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
 			const shelf = createBookshelf(
@@ -1053,6 +1078,33 @@ const decadeBars = decadeKeys.map((decade) => ({
 
 	.charts {
 		margin: 1.5rem 0;
+	}
+
+	/* Hide stats: the whole stats section goes, and the shelf moves up. */
+	:global(html.stats-hidden) #stats-section {
+		display: none;
+	}
+	/* A secondary control, so oxblood like the filters. */
+	.stats-toggle {
+		flex-shrink: 0;
+		padding: 0.35rem 0.9rem;
+		border: 1px solid var(--oxblood-light);
+		border-radius: 999px;
+		background: var(--oxblood);
+		color: var(--paper);
+		font: inherit;
+		font-size: 0.9rem;
+		cursor: pointer;
+	}
+	.stats-toggle:hover {
+		border-color: var(--accent);
+	}
+	@media (max-width: 500px) {
+		.stats-toggle {
+			margin-left: auto; /* stays at the right if it has to drop below the tabs */
+			padding: 0.3rem 0.7rem;
+			font-size: 0.8rem;
+		}
 	}
 	.chart-note {
 		display: inline-block;
