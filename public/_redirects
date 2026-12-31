@@ -1,0 +1,6 @@
+# Redirects done by Cloudflare itself, before any page is served (so there's no "Redirecting…" page):
+# a 301 ("moved permanently") tells the browser to go straight to the new address.
+# Files in public/ are copied into dist/ as-is, and Cloudflare reads this one from there.
+# Format: from  to  status
+/shelves   /shelves/books  301
+/shelves/  /shelves/books  301
