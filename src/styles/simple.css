@@ -1,0 +1,56 @@
+/* ==========================================================================
+   SIMPLE VIEW: the books page's simple look. Written by Matt.
+   ==========================================================================
+
+   How it works
+   - The Cool | Simple switch (top right) puts the class "simple" on <html>.
+   - Every rule here starts with `html.simple`, so it only applies in the simple view.
+     In the cool view these rules do nothing, and the leather-book cards show instead.
+   - The page imports this file (see the top of src/pages/shelves/books/index.astro).
+
+   Already true in both views (from the page's own styles, so you don't need to redo them):
+   - .stats is a grid: as many cards per row as fit, each at least 200px wide.
+   - .lists is a grid: the two list cards side by side, stacked on phones.
+   - .stat-number is big (2.2rem), list rows are a flex row with the count on the right.
+   You can override any of these here.
+
+   The HTML you're styling (in index.astro):
+
+     <div class="stats">
+       <a class="stat stat-link" href="...">          a card that's also a link (filters the shelf)
+         <span class="stat-number">242</span>
+         <span class="stat-label">books read (all time)</span>
+       </a>
+       <div class="stat">                             a card that isn't a link
+         <a class="stat-title" href="...">Katabasis by R.F. Kuang</a>
+         <span class="stat-label">most recent read</span>
+       </div>
+     </div>
+
+     <div class="lists">
+       <div class="list-card">
+         <h3>Ratings</h3>
+         <ul> <li><a href="..."><span>★★★★★</span><span>72</span></a></li> ... </ul>
+       </div>
+     </div>
+
+   Theme colors you can use: var(--wood) var(--wood-light) var(--wood-dark)
+   var(--paper) var(--muted) var(--accent)   (defined in src/layouts/ShelvesLayout.astro)
+   ========================================================================== */
+
+/* Each card: try a background, a border, rounded corners, and some padding. */
+html.simple .stat,
+html.simple .list-card {
+}
+
+/* Cards that are links: what should happen when you point at one? */
+html.simple .stat-link:hover {
+}
+
+/* The small text under each number. */
+html.simple .stat-label {
+}
+
+/* The list cards' headings ("Ratings", "Most-read authors"). */
+html.simple .list-card h3 {
+}

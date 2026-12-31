@@ -9,6 +9,8 @@ import * as stats from '../../../lib/stats';
 import { spineStyle } from '../../../lib/spines';
 import type { ShelfBook } from '../../../scripts/bookshelf3d';
 import { sortBooks, filterChoices, SORT_MODES } from '../../../lib/shelfOrder';
+// The simple view's look (Matt's): only applies while Simple is switched on. See the file for how.
+import '../../../styles/simple.css';
 
 const books = await getCollection('books');
 
@@ -46,7 +48,7 @@ const mostRecent = stats.mostRecent(allBooks);
 const thisYear = new Date().getFullYear();
 ---
 
-<ShelvesLayout title="Books · Shelves">
+<ShelvesLayout title="Books · Shelves" viewToggle>
 	<h1 class="visually-hidden">Books</h1>
 
 	<!-- The big numbers. Most of the stats are also links that filter the shelf below to those books.
@@ -108,16 +110,19 @@ const thisYear = new Date().getFullYear();
 	<Fragment slot="wide">
 		<section class="shelf-section" aria-label="Bookshelf">
 			<div class="shelf-toolbar">
-				<div class="view-switch" role="group" aria-label="Show the books as">
-					<button id="show-shelf" type="button" aria-pressed="true">Shelf</button>
-					<button id="show-list" type="button" aria-pressed="false">List</button>
-				</div>
 				<label class="sort-control">
 					Sort by
 					<select id="sort" autocomplete="off">
 						{SORT_MODES.map(({ value, label }) => <option value={value}>{label}</option>)}
 					</select>
 				</label>
+				<!-- The count, and Clear, at the right end. Clear comes first so that appearing doesn't move the
+				     count, and nothing here can push the filters around as the count's text changes length. -->
+				<div class="shelf-results">
+					<button id="filter-clear" type="button" hidden>Clear filters</button>
+					<!-- aria-live: screen readers announce the new count when it changes. -->
+					<p id="shelf-status" class="shelf-status" aria-live="polite"></p>
+				</div>
 			</div>
 			<!-- Filters: each narrows the books down further (they combine). An empty choice means "all". -->
 			<div class="shelf-filters" role="search" aria-label="Filter the books">
@@ -139,13 +144,6 @@ const thisYear = new Date().getFullYear();
 						<input id="rating-max" type="range" min="1" max="5" step="1" value="5" aria-label="Highest rating, in stars" autocomplete="off" />
 					</div>
 				</div>
-			</div>
-			<!-- The count, and Clear, on their own line below the filters: the count's text changes length
-			     as you filter, and here that can't push the filters around. -->
-			<div class="shelf-results">
-				<!-- aria-live: screen readers announce the new count when it changes. -->
-				<p id="shelf-status" class="shelf-status" aria-live="polite"></p>
-				<button id="filter-clear" type="button" hidden>Clear filters</button>
 			</div>
 			<!-- The stage: a tall box whose height is set by the script; the sticky 3D canvas lives inside it. -->
 			<div id="spacer" class="shelf-stage">
@@ -204,32 +202,26 @@ const thisYear = new Date().getFullYear();
 				},
 				books,
 			);
-			// --- Shelf view / list view. The choice is remembered for next time (localStorage).
-			const shelfButton = document.getElementById('show-shelf')!;
-			const listButton = document.getElementById('show-list')!;
+			// --- Cool view (the 3D shelf) / simple view (the list of books). The Cool | Simple switch in the header
+			// (see ShelvesLayout.astro) puts the class "simple" on <html>, and the CSS hides one and shows the other.
+			// This part does what CSS can't: load the list's covers the first time it's shown (they use data-src,
+			// so the 242 images don't download unless someone opens the list), and pause the 3D drawing while it's hidden.
 			const toolbar = document.querySelector<HTMLElement>('.shelf-toolbar')!;
-			function showView(next: 'shelf' | 'list') {
-				const list = next === 'list';
-				document.body.classList.toggle('list-view', list);
-				if (list) {
+			function applyView(scroll: boolean) {
+				const simple = document.documentElement.classList.contains('simple');
+				if (simple) {
 					for (const img of document.querySelectorAll<HTMLImageElement>('.book-list img[data-src]')) {
 						img.src = img.dataset.src!;
 						img.removeAttribute('data-src');
 					}
 				}
-				shelfButton.setAttribute('aria-pressed', String(!list));
-				listButton.setAttribute('aria-pressed', String(list));
-				shelf.setPaused(list); // no point drawing the 3D scene while it's hidden
-				// If you'd scrolled down past the switch, bring it back to the top of the screen.
+				shelf.setPaused(simple);
+				// If you'd scrolled down past the toolbar, bring it back to the top of the screen.
 				const toolbarTop = toolbar.getBoundingClientRect().top + window.scrollY;
-				if (window.scrollY > toolbarTop) window.scrollTo(0, toolbarTop);
-				localStorage.setItem('bookshelf-view', next);
+				if (scroll && window.scrollY > toolbarTop) window.scrollTo(0, toolbarTop);
 			}
-			shelfButton.addEventListener('click', () => showView('shelf'));
-			listButton.addEventListener('click', () => showView('list'));
-			// ?view=list (or ?view=shelf) in the address wins over the remembered choice.
-			const startView = new URLSearchParams(location.search).get('view') ?? localStorage.getItem('bookshelf-view');
-			if (startView === 'list') showView('list');
+			window.addEventListener('viewchange', () => applyView(true));
+			applyView(false);
 
 			// --- Sorting and filtering. Every change runs update(): filter the books, sort what's left, then show
 			// that in both views. The list hides the other covers and moves these into order (instant); the 3D
@@ -427,30 +419,12 @@ const thisYear = new Date().getFullYear();
 	.shelf-toolbar {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: space-between; /* Sort by on the left, the count on the right */
+		flex-wrap: wrap; /* on phones the count drops below Sort by when there isn't room */
 		gap: 1rem;
 		max-width: 1000px;
 		margin: 0 auto;
 		padding: 0 1.5rem 1rem;
-	}
-	/* Shelf | List: two buttons that look like one switch. */
-	.view-switch {
-		display: flex;
-		border: 1px solid var(--wood-light);
-		border-radius: 999px;
-		overflow: hidden;
-	}
-	.view-switch button {
-		border: none;
-		background: transparent;
-		color: var(--muted);
-		font: inherit;
-		padding: 0.35rem 1rem;
-		cursor: pointer;
-	}
-	.view-switch button[aria-pressed='true'] {
-		background: var(--wood-light);
-		color: var(--paper);
 	}
 	/* "Sort by [Date read ▾]": a native menu (keyboard and phone friendly), restyled to match the switch. */
 	.sort-control {
@@ -478,17 +452,13 @@ const thisYear = new Date().getFullYear();
 		gap: 0.5rem;
 		max-width: 1000px;
 		margin: 0 auto;
-		padding: 0 1.5rem 0.6rem;
+		padding: 0 1.5rem 1.25rem;
 	}
-	/* Below it: "Showing 177 of 242 books   Clear filters". */
+	/* "Clear filters   Showing 177 of 242 books", at the right end of the toolbar. */
 	.shelf-results {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		max-width: 1000px;
-		min-height: 2.2rem; /* the same height with or without the Clear button */
-		margin: 0 auto;
-		padding: 0 1.5rem 1rem;
 	}
 	.search-box {
 		position: relative;
@@ -804,11 +774,11 @@ const thisYear = new Date().getFullYear();
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	/* List view: the 3D shelf goes away and the grid of covers shows instead. */
-	body.list-view .shelf-stage {
+	/* Simple view: the 3D shelf goes away and the grid of covers shows instead. */
+	html.simple .shelf-stage {
 		display: none;
 	}
-	body.list-view .book-list {
+	html.simple .book-list {
 		position: static;
 		width: auto;
 		height: auto;
@@ -889,12 +859,13 @@ const thisYear = new Date().getFullYear();
 		border-radius: 6px;
 		padding: 1rem 1.25rem;
 	}
-	/* The stat cards and the two lists are leather-bound books, seen from the front and a little from
+	/* COOL VIEW ONLY (":global(html:not(.simple))" = whenever Simple isn't switched on).
+	   The stat cards and the two lists are leather-bound books, seen from the front and a little from
 	   above and to the right: the card is the front cover, with the spine down its left side. Behind it,
 	   the book's thickness shows along the top and right edges: the page edges (::after), and past them
 	   the edge of the back cover (::before). All of it kept faint, so it doesn't compete with the text. */
-	.stat,
-	.list-card {
+	:global(html:not(.simple)) .stat,
+	:global(html:not(.simple)) .list-card {
 		--spine: 14px;
 		--depth: 9px; /* how far the back cover shows past the front, up and to the right */
 		--pages: 6px; /* how far the pages show */
@@ -931,10 +902,10 @@ const thisYear = new Date().getFullYear();
 	/* Both edges cover the same box: the card, grown by --depth up and to the right. Each is cut to an
 	   L-shaped band around the card's top and right sides with clip-path, with diagonal corners, so
 	   together they look like the book's thickness. (W = the card's width = 100% - depth.) */
-	.stat::before,
-	.stat::after,
-	.list-card::before,
-	.list-card::after {
+	:global(html:not(.simple)) .stat::before,
+	:global(html:not(.simple)) .stat::after,
+	:global(html:not(.simple)) .list-card::before,
+	:global(html:not(.simple)) .list-card::after {
 		content: '';
 		position: absolute;
 		z-index: -1;
@@ -946,8 +917,8 @@ const thisYear = new Date().getFullYear();
 	}
 	/* The back cover: the top face catches the light; the right face is in shade. The part above the
 	   spine is the top of the spine. */
-	.stat::before,
-	.list-card::before {
+	:global(html:not(.simple)) .stat::before,
+	:global(html:not(.simple)) .list-card::before {
 		clip-path: polygon(
 			0 var(--depth), var(--depth) 0, 100% 0,
 			100% calc(100% - var(--depth)), calc(100% - var(--depth)) 100%, calc(100% - var(--depth)) var(--depth));
@@ -959,8 +930,8 @@ const thisYear = new Date().getFullYear();
 	}
 	/* The pages, between the covers and a little inset from their edges: cream, with fine lines for the
 	   paper edges (across on top, up and down on the right side, which is a shade darker). */
-	.stat::after,
-	.list-card::after {
+	:global(html:not(.simple)) .stat::after,
+	:global(html:not(.simple)) .list-card::after {
 		--top: calc(var(--depth) - var(--pages)); /* where the pages' top edge is */
 		--right: calc(100% - var(--depth) + var(--pages) - 1px); /* and their right edge */
 		clip-path: polygon(

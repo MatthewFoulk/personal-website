@@ -2,10 +2,12 @@
 // The shared layout for every shelves page: the <head>, the theme (colors and fonts), the header and the tabs.
 // A page uses it like this, and its own content appears where <slot /> is:
 //   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
+// Pages that have both a cool view and a simple view add viewToggle, which shows the Cool | Simple switch.
 interface Props {
 	title: string;
+	viewToggle?: boolean;
 }
-const { title } = Astro.props;
+const { title, viewToggle = false } = Astro.props;
 
 // The current address (e.g. "/shelves/books"), used to mark which tab is selected.
 const path = Astro.url.pathname;
@@ -19,6 +21,13 @@ const path = Astro.url.pathname;
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
+		<!-- Cool or simple view: the class "simple" on <html> switches a page to its simple view (CSS and scripts
+		     check for it). Set here, before the page draws, so it never flashes the wrong view first.
+		     ?view=simple or ?view=cool in the address wins over the choice remembered from last time. -->
+		<script is:inline>
+			const view = new URLSearchParams(location.search).get('view') ?? localStorage.getItem('view');
+			document.documentElement.classList.toggle('simple', view === 'simple');
+		</script>
 		<!-- is:global: these styles apply to every page that uses this layout, not just this file. -->
 		<style is:global>
 			/* The shelves theme: "oxblood leather" (old bindings, gold accents). Used as var(--name). */
@@ -62,6 +71,12 @@ const path = Astro.url.pathname;
 		<header class="site-header">
 			<a href="/">Home</a>
 			<a href="/shelves">Shelves</a>
+			{viewToggle && (
+				<div class="view-switch" role="group" aria-label="View">
+					<button type="button" data-view="cool">Cool</button>
+					<button type="button" data-view="simple">Simple</button>
+				</div>
+			)}
 		</header>
 
 		<!-- Tabs: one page per shelf. aria-current="page" marks the tab for the page you're on
@@ -78,6 +93,26 @@ const path = Astro.url.pathname;
 		<!-- A second, optional slot for content that spans the full window width (like the 3D bookshelf).
 		     A page fills it with <Fragment slot="wide">...</Fragment>; pages that don't use it get nothing here. -->
 		<slot name="wide" />
+
+		<!-- The Cool | Simple switch: flips the "simple" class on <html>, remembers the choice, and tells the page
+		     (a "viewchange" event) so its scripts can react, e.g. pause the 3D shelf while it's hidden. -->
+		<script>
+			const buttons = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
+			function markPressed() {
+				const simple = document.documentElement.classList.contains('simple');
+				for (const button of buttons) button.setAttribute('aria-pressed', String((button.dataset.view === 'simple') === simple));
+			}
+			for (const button of buttons) {
+				button.addEventListener('click', () => {
+					const simple = button.dataset.view === 'simple';
+					document.documentElement.classList.toggle('simple', simple);
+					localStorage.setItem('view', simple ? 'simple' : 'cool');
+					markPressed();
+					window.dispatchEvent(new CustomEvent('viewchange'));
+				});
+			}
+			markPressed();
+		</script>
 	</body>
 </html>
 
@@ -85,6 +120,7 @@ const path = Astro.url.pathname;
 <style>
 	.site-header {
 		display: flex;
+		align-items: center;
 		gap: 1.5rem;
 		padding: 1rem 1.5rem;
 		border-bottom: 1px solid var(--wood);
@@ -95,6 +131,26 @@ const path = Astro.url.pathname;
 	}
 	.site-header a:hover {
 		color: var(--accent);
+	}
+	/* Cool | Simple: two buttons that look like one switch, pushed to the right end of the header. */
+	.view-switch {
+		display: flex;
+		margin-left: auto;
+		border: 1px solid var(--wood-light);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+	.view-switch button {
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		padding: 0.15rem 0.9rem;
+		cursor: pointer;
+	}
+	.view-switch button[aria-pressed='true'] {
+		background: var(--wood-light);
+		color: var(--paper);
 	}
 
 	/* The tabs double as the page title: title-sized, with the current one bright and underlined in gold,
