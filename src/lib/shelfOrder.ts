@@ -1,5 +1,6 @@
-// The orders the bookshelf (3D shelf and list view) can be sorted in.
-// Used twice: at build time, for the order the page starts in, and in the browser, when the sort changes.
+// Sorting and filtering the bookshelf (3D shelf and list view).
+// Used twice: at build time, for the order the page starts in (and the filter menus' choices), and in the
+// browser, whenever the sort or a filter changes.
 // Works on anything with these fields (the page's ShelfBook objects have them all).
 type Sortable = {
 	title: string;
@@ -7,13 +8,15 @@ type Sortable = {
 	series?: string;
 	seriesNumber?: number;
 	finished?: string; // "2026-10-26": dates written this way sort correctly as plain text
+	rating?: number;
 };
 
-export type SortMode = 'read' | 'author';
+export type SortMode = 'read' | 'author' | 'title';
 
 export const SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'read', label: 'Date read' },
 	{ value: 'author', label: 'Author' },
+	{ value: 'title', label: 'Title' },
 ];
 
 // "Brandon Sanderson" -> "Sanderson". A trailing "Jr." or "III" is skipped ("Bill Martin Jr." -> "Martin").
@@ -21,6 +24,11 @@ export function lastName(author: string): string {
 	const words = author.trim().split(/\s+/);
 	while (words.length > 1 && /^(jr|sr|ii|iii|iv)\.?$/i.test(words.at(-1)!)) words.pop();
 	return words.at(-1)!;
+}
+
+// The title as a library files it: "The Way of Kings" under W, "A Game of Thrones" under G.
+function filingTitle(title: string): string {
+	return title.replace(/^(the|a|an)\s+/i, '');
 }
 
 // Keep each series together: walk the books in order, and the first time a series comes up,
@@ -51,6 +59,11 @@ const oldestFirst = (a: Sortable, b: Sortable) =>
 
 export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 	const sorted = [...books]; // a copy: sort() changes the array it's called on
+	if (mode === 'title') {
+		// A–Z, each book on its own (grouping series would break up the alphabet).
+		// { numeric: true } puts "Book 2" before "Book 10".
+		return sorted.sort((a, b) => filingTitle(a.title).localeCompare(filingTitle(b.title), undefined, { numeric: true }));
+	}
 	if (mode === 'author') {
 		// By last name, then the full name (two Browns stay apart), then the order I read them in
 		// (oldest first, so an author's books read like a timeline).
@@ -64,4 +77,49 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 		sorted.sort(newestFirst);
 	}
 	return keepSeriesTogether(sorted);
+}
+
+// --- Filters. An empty value means "don't filter on this".
+export type Filters = {
+	search: string; // matched against the title, author and series
+	year: string; // "2025", or "none" for books without a finish date
+	minRating: number; // the rating range, in whole stars: 1 to 5 means "any rating"
+	maxRating: number;
+};
+
+export const NO_FILTERS: Filters = { search: '', year: '', minRating: 1, maxRating: 5 };
+
+// True when the rating range is narrowed (anything other than the full 1★–5★).
+export const ratingFiltered = (f: Filters) => f.minRating > 1 || f.maxRating < 5;
+
+// Lowercase, without accents or curly quotes, so "ender's" finds "Ender’s Game" and "bronte" finds "Brontë".
+function simplify(text: string): string {
+	return text
+		.normalize('NFD')
+		.replace(/\p{M}/gu, '') // the accents, split off by normalize('NFD')
+		.replace(/[‘’]/g, "'")
+		.toLowerCase();
+}
+
+export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T[] {
+	const search = simplify(filters.search.trim());
+	return books.filter((book) => {
+		if (search && !simplify(`${book.title} ${book.author} ${book.series ?? ''}`).includes(search)) return false;
+		if (filters.year === 'none' && book.finished) return false;
+		if (filters.year && filters.year !== 'none' && !book.finished?.startsWith(filters.year)) return false;
+		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
+		// Unrated books only show while the range is the full 1★–5★.
+		if (ratingFiltered(filters)) {
+			const stars = Math.round(book.rating ?? 0);
+			if (stars < filters.minRating || stars > filters.maxRating) return false;
+		}
+		return true;
+	});
+}
+
+// The choices for the Year menu, from the books themselves: newest year first.
+export function filterChoices<T extends Sortable>(books: T[]) {
+	const years = [...new Set(books.flatMap((b) => (b.finished ? [b.finished.slice(0, 4)] : [])))].sort().reverse();
+	const undated = books.some((b) => !b.finished);
+	return { years, undated };
 }

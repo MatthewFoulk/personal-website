@@ -377,7 +377,7 @@ export function createBookshelf(
 		}
 		row++;
 	}
-	return { placed, rowCount: row };
+	return { placed, rowCount: Math.max(1, row) }; // at least one (empty) shelf, even when nothing matches
 	}
 
 	const caseTop = 0; // the bookcase hangs down from y = 0
@@ -445,6 +445,9 @@ export function createBookshelf(
 	const textureScale = Math.min(window.devicePixelRatio, 2) * 1.5; // sharp spines without huge textures
 	const bookMeshes: THREE.Mesh[] = [];
 	const meshById = new Map<string, THREE.Mesh>();
+	// The books currently on the shelf (filtered-out ones are hidden). Only these react to the mouse:
+	// the raycaster doesn't skip hidden objects by itself.
+	const shownMeshes = () => bookMeshes.filter((mesh) => mesh.visible);
 	for (const book of books) {
 		const width = book.width * PX;
 		const height = book.height * PX;
@@ -561,7 +564,7 @@ export function createBookshelf(
 		if (opener.isActive()) {
 			opener.handleClick(raycaster);
 		} else if (!shuffling) {
-			const hit = raycaster.intersectObjects(bookMeshes, false)[0];
+			const hit = raycaster.intersectObjects(shownMeshes(), false)[0];
 			if (hit) openBook(hit.object as THREE.Mesh);
 		}
 		if ((event as PointerEvent).pointerType === 'touch') mouse = null; // no lingering "hover" after a tap
@@ -571,7 +574,7 @@ export function createBookshelf(
 		if (mouse) toCanvas(mouse.x, mouse.y, pointer);
 		else pointer.set(2, 2);
 		raycaster.setFromCamera(pointer, camera);
-		const hit = raycaster.intersectObjects(bookMeshes, false)[0];
+		const hit = raycaster.intersectObjects(shownMeshes(), false)[0];
 		const next = (hit?.object as THREE.Mesh) ?? null;
 		if (next === hovered) return;
 		if (hovered) hovered.userData.targetZ = hovered.userData.restZ;
@@ -630,11 +633,14 @@ export function createBookshelf(
 	}
 	requestAnimationFrame(frame);
 
-	// --- Re-sorting: move every book to its spot in a new order.
-	// The shuffle, for each book that moves (books that end up exactly where they were stay put):
+	// --- Re-sorting and filtering: show exactly the books in `order`, in that order.
+	// The shuffle, for each book that stays on the shelf but moves (books that end up exactly where they
+	// were stay put):
 	//   1. it slides forward out of the shelf and stands up straight,
 	//   2. it travels, in front of the bookcase, to its new spot (farther trips take a little longer),
 	//   3. it slides back in and settles into its new tilt.
+	// Books filtered out slide forward and shrink away (first, to clear the way). Books filtered back in
+	// grow out of nothing in front of their new spot, then slide in.
 	// The books start one after another in a quick wave (in their new order), so the shelf fills top-down.
 	// Each one travels at one of three distances in front of the case, so books crossing paths rarely touch.
 	let shuffle: gsap.core.Timeline | null = null;
@@ -655,6 +661,7 @@ export function createBookshelf(
 		shuffle?.progress(1); // still shuffling from the last change: finish that instantly first
 
 		const { placed, rowCount: rows } = layoutBooks(order);
+		const shown = new Set(order.map((b) => b.id));
 		const rebuildCase = () => {
 			if (rows === rowCount) return;
 			buildCase(rows);
@@ -663,6 +670,10 @@ export function createBookshelf(
 
 		if (!animate || paused) {
 			rebuildCase();
+			for (const mesh of bookMeshes) {
+				mesh.visible = shown.has((mesh.userData as BookMeshData).book.id);
+				mesh.scale.setScalar(1);
+			}
 			for (const p of placed) {
 				const mesh = meshById.get(p.book.id)!;
 				const pose = poseOf(p);
@@ -682,16 +693,19 @@ export function createBookshelf(
 			gsap.to(scroll, { y: stageTop(), duration: 0.6, ease: 'power2.inOut', onUpdate: () => window.scrollTo(0, scroll.y) });
 		}
 
+		const leaving = bookMeshes.filter((m) => m.visible && !shown.has((m.userData as BookMeshData).book.id));
+		const entering = placed.filter((p) => !meshById.get(p.book.id)!.visible);
 		const moving = placed.filter((p) => {
 			const mesh = meshById.get(p.book.id)!;
 			const pose = poseOf(p);
 			return (
-				Math.abs(mesh.position.x - pose.x) > 1e-4 ||
-				Math.abs(mesh.position.y - pose.y) > 1e-4 ||
-				Math.abs(mesh.rotation.z - pose.lean) > 1e-4
+				mesh.visible &&
+				(Math.abs(mesh.position.x - pose.x) > 1e-4 ||
+					Math.abs(mesh.position.y - pose.y) > 1e-4 ||
+					Math.abs(mesh.rotation.z - pose.lean) > 1e-4)
 			);
 		});
-		if (!moving.length) {
+		if (!leaving.length && !entering.length && !moving.length) {
 			rebuildCase();
 			return Promise.resolve();
 		}
@@ -701,14 +715,58 @@ export function createBookshelf(
 		const WAVE = 0.6; // seconds from the first book starting to the last
 		const OUT = 0.3; // sliding out
 		const IN = 0.35; // sliding back in
+		const GROW = 0.35; // a returning book growing back to full size
+		const frontOf = (depth: number, i: number) => CASE_DEPTH / 2 + depth / 2 + 0.2 + (i % 3) * 0.45; // in front of the case
+		const waveStart = (i: number, count: number, length: number) => (count > 1 ? (i / (count - 1)) * length : 0);
+
+		// Leaving: out of the shelf, then shrink away. Hidden books keep their mesh, ready to come back.
+		leaving.forEach((mesh, i) => {
+			const { depth } = mesh.userData as BookMeshData;
+			const start = waveStart(i, leaving.length, 0.3);
+			timeline
+				.to(mesh.position, { z: frontOf(depth, i), duration: OUT, ease: 'power2.out' }, start)
+				.to(mesh.scale, {
+					x: 0.001,
+					y: 0.001,
+					z: 0.001,
+					duration: 0.3,
+					ease: 'power2.in',
+					onComplete: () => {
+						mesh.visible = false;
+						mesh.scale.setScalar(1);
+					},
+				}, start + OUT);
+		});
+		// Everything else waits a moment for the leaving books to clear the way.
+		const after = leaving.length ? 0.4 : 0;
+
+		// Entering: appear (tiny) in front of the new spot, grow to full size, slide in.
+		// fromTo() sets the starting values right away, which is fine: the book is still hidden then.
+		entering.forEach((p, i) => {
+			const mesh = meshById.get(p.book.id)!;
+			const { restZ, depth } = mesh.userData as BookMeshData;
+			const pose = poseOf(p);
+			const front = frontOf(depth, i);
+			const start = after + waveStart(i, entering.length, WAVE);
+			timeline
+				.call(() => {
+					mesh.position.set(pose.x, pose.y, front);
+					mesh.rotation.z = 0;
+					mesh.visible = true;
+				}, [], start)
+				.fromTo(mesh.scale, { x: 0.001, y: 0.001, z: 0.001 }, { x: 1, y: 1, z: 1, duration: GROW, ease: 'back.out(1.6)' }, start)
+				.fromTo(mesh.position, { z: front }, { z: restZ, duration: IN, ease: 'power2.out' }, start + GROW)
+				.to(mesh.rotation, { z: pose.lean, duration: IN, ease: 'power2.out' }, start + GROW);
+		});
+
 		moving.forEach((p, i) => {
 			const mesh = meshById.get(p.book.id)!;
 			const { restZ, depth } = mesh.userData as BookMeshData;
 			const pose = poseOf(p);
-			const front = CASE_DEPTH / 2 + depth / 2 + 0.2 + (i % 3) * 0.45; // in front of the case
+			const front = frontOf(depth, i);
 			const distance = Math.hypot(pose.x - mesh.position.x, pose.y - mesh.position.y);
 			const travel = 0.45 + Math.min(0.45, distance / 30);
-			const start = moving.length > 1 ? (i / (moving.length - 1)) * WAVE : 0;
+			const start = after + waveStart(i, moving.length, WAVE);
 			timeline
 				.to(mesh.position, { z: front, duration: OUT, ease: 'power2.out' }, start)
 				.to(mesh.rotation, { z: 0, duration: OUT, ease: 'power2.out' }, start)
