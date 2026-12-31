@@ -8,30 +8,13 @@ import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
 import * as stats from '../../../lib/stats';
 import { spineStyle } from '../../../lib/spines';
 import type { ShelfBook } from '../../../scripts/bookshelf3d';
+import { sortBooks, SORT_MODES } from '../../../lib/shelfOrder';
 
-const byDateRead = (await getCollection('books')).sort(
-	(a, b) => (b.data.finished?.getTime() ?? 0) - (a.data.finished?.getTime() ?? 0),
-);
+const books = await getCollection('books');
 
-// Keep each series together: walk the books newest-read first, and the first time a series comes up,
-// place all of its books right there, in series order (#1, #2, #3…).
-type Book = (typeof byDateRead)[number];
-const books: Book[] = [];
-const seriesDone = new Set<string>();
-for (const book of byDateRead) {
-	const series = book.data.series;
-	if (!series) {
-		books.push(book);
-	} else if (!seriesDone.has(series)) {
-		seriesDone.add(series);
-		const wholeSeries = byDateRead
-			.filter((b) => b.data.series === series)
-			.sort((a, b) => (a.data.seriesNumber ?? 0) - (b.data.seriesNumber ?? 0));
-		books.push(...wholeSeries);
-	}
-}
-
-const shelfBooks: ShelfBook[] = books.map((book) => ({
+// Everything the shelf needs about each book. The page starts sorted by date read; the sort menu
+// re-sorts it in the browser with the same sortBooks() (see src/lib/shelfOrder.ts).
+const unsorted: ShelfBook[] = books.map((book) => ({
 	id: book.id,
 	title: book.data.title,
 	author: book.data.author,
@@ -49,6 +32,7 @@ const shelfBooks: ShelfBook[] = books.map((book) => ({
 	review: book.body?.replace(/^##\s*Review\s*/m, '').trim() || undefined,
 	quotes: book.data.quotes,
 }));
+const shelfBooks = sortBooks(unsorted, 'read');
 
 // --- The stats at the top of the page (see src/lib/stats.ts).
 const allBooks = await getCollection('books');
@@ -121,6 +105,12 @@ const thisYear = new Date().getFullYear();
 					<button id="show-shelf" type="button" aria-pressed="true">Shelf</button>
 					<button id="show-list" type="button" aria-pressed="false">List</button>
 				</div>
+				<label class="sort-control">
+					Sort by
+					<select id="sort" autocomplete="off">
+						{SORT_MODES.map(({ value, label }) => <option value={value}>{label}</option>)}
+					</select>
+				</label>
 			</div>
 			<!-- The stage: a tall box whose height is set by the script; the sticky 3D canvas lives inside it. -->
 			<div id="spacer" class="shelf-stage">
@@ -133,7 +123,7 @@ const thisYear = new Date().getFullYear();
 			<nav class="book-list" aria-label="Books">
 				<ul>
 					{shelfBooks.map((book) => (
-						<li>
+						<li data-id={book.id}>
 							<a href={`/shelves/books/${book.id}`}>
 								{book.cover ? (
 									<img data-src={book.cover} alt="" width="200" height="300" loading="lazy" />
@@ -167,6 +157,7 @@ const thisYear = new Date().getFullYear();
 		<script>
 			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../../scripts/bookshelf3d';
+			import { sortBooks, SORT_MODES, type SortMode } from '../../../lib/shelfOrder';
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
 			const shelf = createBookshelf(
@@ -204,6 +195,33 @@ const thisYear = new Date().getFullYear();
 			// ?view=list (or ?view=shelf) in the address wins over the remembered choice.
 			const startView = new URLSearchParams(location.search).get('view') ?? localStorage.getItem('bookshelf-view');
 			if (startView === 'list') showView('list');
+
+			// --- Sorting. The same order goes to both views: the list's covers are moved into place (instant),
+			// and the 3D shelf shuffles its books (animated, unless the list is showing).
+			// The choice goes in the address (?sort=author), so a refresh or a shared link keeps it.
+			const sortSelect = document.getElementById('sort') as HTMLSelectElement;
+			const listElement = document.querySelector('.book-list ul')!;
+			const listItems = new Map(
+				[...listElement.children].map((li) => [(li as HTMLElement).dataset.id!, li]),
+			);
+			function applySort(mode: SortMode, animate: boolean) {
+				const order = sortBooks(books, mode);
+				for (const book of order) listElement.append(listItems.get(book.id)!); // append() moves an existing element
+				sortSelect.value = mode;
+				const url = new URL(location.href);
+				if (mode === 'read') url.searchParams.delete('sort');
+				else url.searchParams.set('sort', mode);
+				history.replaceState(history.state, '', url);
+				shelf.arrange(order, animate);
+			}
+			sortSelect.addEventListener('change', () => applySort(sortSelect.value as SortMode, true));
+			const startSort = new URLSearchParams(location.search).get('sort');
+			if (SORT_MODES.some((m) => m.value === startSort)) applySort(startSort as SortMode, false);
+			else sortSelect.value = 'read'; // the browser may have restored another choice from an earlier visit
+
+			// Testing aid: ?slowmo=0.1 plays every animation at a tenth of its speed (to check the shuffle frame by frame).
+			const slowmo = Number(new URLSearchParams(location.search).get('slowmo'));
+			if (slowmo > 0) gsap.globalTimeline.timeScale(slowmo);
 
 			// Testing aid: /shelves/books?open=<book id> opens that book right away.
 			// It also turns off GSAP's "lag smoothing" (which slows animations when frames are very slow),
@@ -250,9 +268,6 @@ const thisYear = new Date().getFullYear();
 		margin: 0 auto;
 		padding: 0 1.5rem 1rem;
 	}
-	.shelf-toolbar h2 {
-		margin: 0;
-	}
 	/* Shelf | List: two buttons that look like one switch. */
 	.view-switch {
 		display: flex;
@@ -271,6 +286,22 @@ const thisYear = new Date().getFullYear();
 	.view-switch button[aria-pressed='true'] {
 		background: var(--wood-light);
 		color: var(--paper);
+	}
+	/* "Sort by [Date read ▾]": a native menu (keyboard and phone friendly), restyled to match the switch. */
+	.sort-control {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--muted);
+	}
+	.sort-control select {
+		font: inherit;
+		color: var(--paper);
+		background: var(--wood);
+		border: 1px solid var(--wood-light);
+		border-radius: 999px;
+		padding: 0.35rem 0.9rem;
+		cursor: pointer;
 	}
 	/* The details laid over an open book's two pages. The script sets its position and size every
 	   frame to match the 3D spread, and its font size so the text scales with the book. */

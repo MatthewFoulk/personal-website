@@ -251,11 +251,14 @@ export function createBookshelf(
 	//   "start"  (15%): 60–95% full, gap at the left; the first book leans right onto its neighbor
 	//   "middle" (20%): two groups with a gap between; the book on one or both sides of the gap leans
 	// `x` is a book's center (from the shelf's left edge), `y` its center above the board, `lean` its tilt.
+	// This runs again whenever the sort changes, with the books in their new order. The random sequence
+	// starts over each time, so the same order always gives the same layout.
 	type Placed = { book: ShelfBook; row: number; x: number; y: number; lean: number };
+	const widthOf = (group: ShelfBook[]) => group.reduce((sum, b) => sum + b.width * PX + BOOK_GAP, -BOOK_GAP);
+
+	function layoutBooks(order: ShelfBook[]) {
 	const placed: Placed[] = [];
 	const rowRandom = seededRandom(8); // seed picked because the first shelves (seen first) show a good mix of styles
-
-	const widthOf = (group: ShelfBook[]) => group.reduce((sum, b) => sum + b.width * PX + BOOK_GAP, -BOOK_GAP);
 
 	// Upright books, left to right from `start`. Returns where the last one ends.
 	const standLeftToRight = (group: ShelfBook[], row: number, start: number) => {
@@ -295,7 +298,7 @@ export function createBookshelf(
 	// Group the books into blocks: each run of books from the same series is one block (kept together),
 	// every other book is a block of one.
 	const blocks: ShelfBook[][] = [];
-	for (const book of books) {
+	for (const book of order) {
 		const last = blocks.at(-1);
 		if (book.series && last && last[0].series === book.series) last.push(book);
 		else blocks.push([book]);
@@ -374,10 +377,16 @@ export function createBookshelf(
 		}
 		row++;
 	}
-	const rowCount = row;
-	const caseHeight = rowCount * ROW_HEIGHT + BOARD;
+	return { placed, rowCount: row };
+	}
+
 	const caseTop = 0; // the bookcase hangs down from y = 0
 	const left = -SHELF_WIDTH / 2;
+	const outerWidth = SHELF_WIDTH + 2 * SIDE;
+	// Set by buildCase(): how many shelves the bookcase has, and its height. Sorting can change the count
+	// (books pack differently), so the bookcase is rebuilt when it does.
+	let rowCount = 0;
+	let caseHeight = 0;
 
 	// --- The bookcase: back panel, two sides, top, and one board under each row.
 	const wood = new THREE.MeshStandardMaterial({
@@ -398,11 +407,6 @@ export function createBookshelf(
 	};
 	const backWood = new THREE.MeshStandardMaterial({ map: tallWood('#5a3820', '#2a170b', 3, false), roughness: 0.9 });
 	const sideWood = new THREE.MeshStandardMaterial({ map: tallWood('#7a4b2a', '#3b2212', 11, true), roughness: 0.75 });
-	const setRepeats = () => {
-		// Set once the bookcase height is known (below).
-		backWood.map!.repeat.set(outerWidth / 4, caseHeight / 3);
-		sideWood.map!.repeat.set(caseHeight / 3, 1); // rotated, so the first number runs along the height
-	};
 	const addBox = (w: number, h: number, d: number, px: number, py: number, pz: number, material: THREE.Material) => {
 		const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
 		mesh.position.set(px, py, pz);
@@ -411,22 +415,37 @@ export function createBookshelf(
 		scene.add(mesh);
 		return mesh;
 	};
-	const outerWidth = SHELF_WIDTH + 2 * SIDE;
-	setRepeats();
-	addBox(outerWidth, caseHeight + BOARD, 0.08, 0, caseTop - caseHeight / 2, -CASE_DEPTH / 2, backWood); // back
-	addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, left - SIDE / 2, caseTop - caseHeight / 2, 0, sideWood); // left side
-	addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, -left + SIDE / 2, caseTop - caseHeight / 2, 0, sideWood); // right side
-	addBox(outerWidth, BOARD * 1.5, CASE_DEPTH, 0, caseTop + BOARD * 0.75, 0, wood); // top
-	for (let r = 0; r < rowCount; r++) {
-		const boardY = caseTop - (r + 1) * ROW_HEIGHT; // board under row r
-		addBox(SHELF_WIDTH, BOARD, CASE_DEPTH, 0, boardY - BOARD / 2, 0, wood);
+	// Build (or rebuild) the bookcase for a number of shelves. The old boards and panels are removed first.
+	const caseParts: THREE.Mesh[] = [];
+	function buildCase(rows: number) {
+		for (const part of caseParts) {
+			scene.remove(part);
+			part.geometry.dispose();
+		}
+		caseParts.length = 0;
+		rowCount = rows;
+		caseHeight = rows * ROW_HEIGHT + BOARD;
+		backWood.map!.repeat.set(outerWidth / 4, caseHeight / 3);
+		sideWood.map!.repeat.set(caseHeight / 3, 1); // rotated, so the first number runs along the height
+		caseParts.push(
+			addBox(outerWidth, caseHeight + BOARD, 0.08, 0, caseTop - caseHeight / 2, -CASE_DEPTH / 2, backWood), // back
+			addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, left - SIDE / 2, caseTop - caseHeight / 2, 0, sideWood), // left side
+			addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, -left + SIDE / 2, caseTop - caseHeight / 2, 0, sideWood), // right side
+			addBox(outerWidth, BOARD * 1.5, CASE_DEPTH, 0, caseTop + BOARD * 0.75, 0, wood), // top
+		);
+		for (let r = 0; r < rows; r++) {
+			const boardY = caseTop - (r + 1) * ROW_HEIGHT; // board under row r
+			caseParts.push(addBox(SHELF_WIDTH, BOARD, CASE_DEPTH, 0, boardY - BOARD / 2, 0, wood));
+		}
 	}
 
-	// --- The books. Box faces in order: +x (front cover), -x (back cover), +y (top), -y (bottom), +z (spine), -z (page edges).
+	// --- The books, made once (each keeps its mesh when the sort changes; only its position changes).
+	// Box faces in order: +x (front cover), -x (back cover), +y (top), -y (bottom), +z (spine), -z (page edges).
 	const pages = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.95 });
 	const textureScale = Math.min(window.devicePixelRatio, 2) * 1.5; // sharp spines without huge textures
 	const bookMeshes: THREE.Mesh[] = [];
-	for (const { book, row: r, x: bx, y: by, lean } of placed) {
+	const meshById = new Map<string, THREE.Mesh>();
+	for (const book of books) {
 		const width = book.width * PX;
 		const height = book.height * PX;
 		const depth = Math.min(1.6, height * 0.66); // books are about 2/3 as deep as they are tall
@@ -441,10 +460,8 @@ export function createBookshelf(
 			spineMaterial,
 			pages,
 		]);
-		const boardTop = caseTop - (r + 1) * ROW_HEIGHT;
 		const restZ = CASE_DEPTH / 2 - 0.08 - depth / 2; // spines line up just behind the front edge
-		mesh.position.set(left + bx, boardTop + by, restZ);
-		mesh.rotation.z = lean; // positive = top tipped to the left
+		mesh.position.z = restZ; // x, y and the tilt come from the layout (below)
 		mesh.castShadow = true;
 		mesh.receiveShadow = true;
 		// Everything the opener needs to rebuild this book as an openable one (see openBook.ts).
@@ -452,6 +469,21 @@ export function createBookshelf(
 		mesh.userData = data;
 		scene.add(mesh);
 		bookMeshes.push(mesh);
+		meshById.set(book.id, mesh);
+	}
+
+	// Where a laid-out book sits in the scene: its center, and its tilt (positive = top tipped to the left).
+	const poseOf = (p: Placed) => ({ x: left + p.x, y: caseTop - (p.row + 1) * ROW_HEIGHT + p.y, lean: p.lean });
+
+	// The first arrangement: the books in the order the page gave them.
+	const firstLayout = layoutBooks(books);
+	buildCase(firstLayout.rowCount);
+	for (const p of firstLayout.placed) {
+		const mesh = meshById.get(p.book.id)!;
+		const pose = poseOf(p);
+		mesh.position.x = pose.x;
+		mesh.position.y = pose.y;
+		mesh.rotation.z = pose.lean;
 	}
 
 	// --- Camera and scrolling. The camera frames the bookcase width; scrolling the page moves it down.
@@ -508,6 +540,7 @@ export function createBookshelf(
 	// (cover view) opens it again, clicking anywhere else on the dimmed shelf closes it.
 	const opener = createBookOpener({ scene, camera, canvas, ...ui, frontOfShelf: CASE_DEPTH / 2 });
 	let viewY = 0; // the height the camera is looking at (updated every frame)
+	let shuffling = false; // true while the books move to a new sort order (see arrange() below)
 
 	// Open a book. If the shelf isn't filling the screen yet (you clicked it while still partly scrolled up
 	// in the stats, or past its end), first glide the page so it is: the open book needs the whole screen.
@@ -527,7 +560,7 @@ export function createBookshelf(
 		raycaster.setFromCamera(toCanvas(event.clientX, event.clientY, new THREE.Vector2()), camera);
 		if (opener.isActive()) {
 			opener.handleClick(raycaster);
-		} else {
+		} else if (!shuffling) {
 			const hit = raycaster.intersectObjects(bookMeshes, false)[0];
 			if (hit) openBook(hit.object as THREE.Mesh);
 		}
@@ -573,11 +606,11 @@ export function createBookshelf(
 		key.target.position.set(0, y, 0);
 
 		// Check every frame, not just when the mouse moves: scrolling also changes what's under it.
-		// While a book is open, nothing on the shelf reacts to the mouse.
-		if (opener.isActive()) {
+		// While a book is open, or the books are shuffling, nothing on the shelf reacts to the mouse.
+		if (opener.isActive() || shuffling) {
 			if (hovered) hovered.userData.targetZ = hovered.userData.restZ;
 			hovered = null;
-			canvas.style.cursor = 'pointer';
+			canvas.style.cursor = shuffling ? 'default' : 'pointer';
 			canvas.title = '';
 		} else {
 			updateHover();
@@ -585,16 +618,121 @@ export function createBookshelf(
 		opener.update(); // keep the details panel lined up with the open book
 
 		// Ease each book toward its target position (rest, or pulled out when hovered).
-		for (const mesh of bookMeshes) {
-			const { targetZ } = mesh.userData;
-			mesh.position.z += (targetZ - mesh.position.z) * 0.18;
+		// Not while shuffling: then GSAP is moving the books.
+		if (!shuffling) {
+			for (const mesh of bookMeshes) {
+				const { targetZ } = mesh.userData;
+				mesh.position.z += (targetZ - mesh.position.z) * 0.18;
+			}
 		}
 
 		renderer.render(scene, camera);
 	}
 	requestAnimationFrame(frame);
 
+	// --- Re-sorting: move every book to its spot in a new order.
+	// The shuffle, for each book that moves (books that end up exactly where they were stay put):
+	//   1. it slides forward out of the shelf and stands up straight,
+	//   2. it travels, in front of the bookcase, to its new spot (farther trips take a little longer),
+	//   3. it slides back in and settles into its new tilt.
+	// The books start one after another in a quick wave (in their new order), so the shelf fills top-down.
+	// Each one travels at one of three distances in front of the case, so books crossing paths rarely touch.
+	let shuffle: gsap.core.Timeline | null = null;
+	let currentOrder = books.map((b) => b.id).join();
+
+	function arrange(order: ShelfBook[], animate = true): Promise<void> {
+		// A book is open: close it first, then sort once it's back on the shelf.
+		if (opener.isActive()) {
+			opener.close();
+			return new Promise<void>((resolve) => {
+				const wait = () => (opener.isActive() ? setTimeout(wait, 100) : resolve());
+				wait();
+			}).then(() => arrange(order, animate));
+		}
+		const key = order.map((b) => b.id).join();
+		if (key === currentOrder) return Promise.resolve();
+		currentOrder = key;
+		shuffle?.progress(1); // still shuffling from the last change: finish that instantly first
+
+		const { placed, rowCount: rows } = layoutBooks(order);
+		const rebuildCase = () => {
+			if (rows === rowCount) return;
+			buildCase(rows);
+			resize(); // the stage height follows the bookcase height
+		};
+
+		if (!animate || paused) {
+			rebuildCase();
+			for (const p of placed) {
+				const mesh = meshById.get(p.book.id)!;
+				const pose = poseOf(p);
+				mesh.position.set(pose.x, pose.y, mesh.userData.restZ);
+				mesh.rotation.z = pose.lean;
+			}
+			return Promise.resolve();
+		}
+
+		// A taller bookcase is built before the books move (they need the new shelves to land on);
+		// a shorter one after (the books on the bottom shelves need them until they've left).
+		if (rows > rowCount) rebuildCase();
+
+		// Scrolled down into the bookcase? Glide back to its top, so you can watch the new order fill in.
+		if (window.scrollY > stageTop() + 1) {
+			const scroll = { y: window.scrollY };
+			gsap.to(scroll, { y: stageTop(), duration: 0.6, ease: 'power2.inOut', onUpdate: () => window.scrollTo(0, scroll.y) });
+		}
+
+		const moving = placed.filter((p) => {
+			const mesh = meshById.get(p.book.id)!;
+			const pose = poseOf(p);
+			return (
+				Math.abs(mesh.position.x - pose.x) > 1e-4 ||
+				Math.abs(mesh.position.y - pose.y) > 1e-4 ||
+				Math.abs(mesh.rotation.z - pose.lean) > 1e-4
+			);
+		});
+		if (!moving.length) {
+			rebuildCase();
+			return Promise.resolve();
+		}
+
+		shuffling = true;
+		const timeline = gsap.timeline();
+		const WAVE = 0.6; // seconds from the first book starting to the last
+		const OUT = 0.3; // sliding out
+		const IN = 0.35; // sliding back in
+		moving.forEach((p, i) => {
+			const mesh = meshById.get(p.book.id)!;
+			const { restZ, depth } = mesh.userData as BookMeshData;
+			const pose = poseOf(p);
+			const front = CASE_DEPTH / 2 + depth / 2 + 0.2 + (i % 3) * 0.45; // in front of the case
+			const distance = Math.hypot(pose.x - mesh.position.x, pose.y - mesh.position.y);
+			const travel = 0.45 + Math.min(0.45, distance / 30);
+			const start = moving.length > 1 ? (i / (moving.length - 1)) * WAVE : 0;
+			timeline
+				.to(mesh.position, { z: front, duration: OUT, ease: 'power2.out' }, start)
+				.to(mesh.rotation, { z: 0, duration: OUT, ease: 'power2.out' }, start)
+				.to(mesh.position, { x: pose.x, y: pose.y, duration: travel, ease: 'power2.inOut' }, start + OUT)
+				.to(mesh.position, { z: restZ, duration: IN, ease: 'power2.out' }, start + OUT + travel)
+				.to(mesh.rotation, { z: pose.lean, duration: IN, ease: 'power2.out' }, start + OUT + travel);
+		});
+
+		shuffle = timeline;
+		return new Promise((resolve) => {
+			timeline.eventCallback('onComplete', () => {
+				rebuildCase();
+				for (const mesh of bookMeshes) mesh.userData.targetZ = mesh.userData.restZ;
+				shuffling = false;
+				shuffle = null;
+				resolve();
+			});
+		});
+	}
+
 	return {
+		// Move the books into a new order: with the shuffle animation, or instantly (animate = false).
+		// Resolves when the books have settled.
+		arrange,
 		// Open a book by its id (used by the ?open= testing aid).
 		openById(id: string) {
 			const mesh = bookMeshes.find((m) => (m.userData as BookMeshData).book.id === id);
