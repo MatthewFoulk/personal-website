@@ -9,5 +9,6 @@ goodreadsId: 25734172
 summary: "An introduction to modern physics by a founder of the loop quantum gravity theory shares seven succinct lessons on topics ranging from general relativity and quantum mechanics to elementary particles and black holes."
 summarySource: "Open Library"
 cover: "/covers/seven-brief-lessons-on-physics.jpg"
-spineColor: "#020201"
+coverSource: "Apple Books"
+spineColor: "#0b0705"
 ---

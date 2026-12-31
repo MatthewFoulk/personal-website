@@ -10,5 +10,6 @@ pages: 310
 published: 2018
 goodreadsId: 40280403
 cover: "/covers/ghostwater.jpg"
-spineColor: "#4f6f71"
+coverSource: "Google Books"
+spineColor: "#506d72"
 ---

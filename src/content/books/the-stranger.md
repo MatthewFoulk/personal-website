@@ -6,5 +6,6 @@ pages: 123
 published: 1942
 goodreadsId: 49552
 cover: "/covers/the-stranger.jpg"
-spineColor: "#a89055"
+coverSource: "Apple Books"
+spineColor: "#b08772"
 ---

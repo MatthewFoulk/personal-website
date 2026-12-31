@@ -8,5 +8,6 @@ pages: 347
 published: 2019
 goodreadsId: 44065062
 cover: "/covers/something-deeply-hidden.jpg"
-spineColor: "#12152d"
+coverSource: "Apple Books"
+spineColor: "#2d344d"
 ---

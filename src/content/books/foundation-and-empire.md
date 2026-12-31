@@ -12,5 +12,6 @@ goodreadsId: 29581
 summary: "Led by its founding father, the great psychohistorian Hari Seldon, and taking advantage of its superior science and technology, the Foundation has survived the greed and barbarism of its neighboring warrior-planets. Yet now it must face the Empire still the mightiest force in the Galaxy even in its death throes. When an ambitious general determined to restore the Empire's glory turns the vast Imperial fleet toward the Foundation, the only hope for the small planet of scholars and scientists lies in the prophecies of Hari Seldon."
 summarySource: "Open Library"
 cover: "/covers/foundation-and-empire.jpg"
-spineColor: "#306c07"
+coverSource: "Apple Books"
+spineColor: "#512a52"
 ---

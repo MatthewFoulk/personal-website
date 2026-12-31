@@ -10,5 +10,6 @@ goodreadsId: 28257707
 summary: "This breakout, mega bestseller is the self-help book for people who hate self-help. It’s as much a pat on the back as a slap in the face. It’s the first truly no BS guide to flourishing in a crazy, crazy world—a truly counterintuitive approach to living a good life."
 summarySource: "Open Library"
 cover: "/covers/the-subtle-art-of-not-giving-a-f-ck.jpg"
-spineColor: "#fa4f03"
+coverSource: "Apple Books"
+spineColor: "#fb4f01"
 ---

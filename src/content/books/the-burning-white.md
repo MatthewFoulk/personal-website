@@ -10,5 +10,6 @@ pages: 960
 published: 2019
 goodreadsId: 30169100
 cover: "/covers/the-burning-white.jpg"
-spineColor: "#322f2f"
+coverSource: "Apple Books"
+spineColor: "#141213"
 ---

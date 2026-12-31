@@ -5,8 +5,9 @@ rating: 4
 pages: 264
 published: 2016
 goodreadsId: 27161156
-cover: "/covers/hillbilly-elegy.jpg"
 summary: "From a former marine and Yale Law School graduate, this book is a probing look at the struggles of America's white working class through the author's own story of growing up in a poor Rust Belt town. Hillbilly Elegy is a passionate and personal analysis of a culture in crisis - that of poor, white Americans. The disintegration of this group, a process that has been slowly occurring now for over forty years, has been reported with growing frequency and alarm, but has never before been written about as searingly from the inside."
 summarySource: "Open Library"
-spineColor: "#35352d"
+cover: "/covers/hillbilly-elegy.jpg"
+coverSource: "Apple Books"
+spineColor: "#8b4f48"
 ---

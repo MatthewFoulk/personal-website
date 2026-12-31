@@ -7,5 +7,6 @@ pages: 50
 published: 2013
 goodreadsId: 21411388
 cover: "/covers/shadows-for-silence-in-the-forests-of-hell.jpg"
-spineColor: "#2e364d"
+coverSource: "Apple Books"
+spineColor: "#090a0f"
 ---

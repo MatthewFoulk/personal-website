@@ -7,6 +7,9 @@ finished: 2026-05-16
 pages: 256
 published: 2026
 goodreadsId: 238227097
+cover: "/covers/youve-been-pooping-all-wrong.jpg"
+coverSource: "Apple Books"
+spineColor: "#eaecef"
 ---
 
 ## Review

@@ -8,5 +8,6 @@ goodreadsId: 122967
 summary: "An ugly and unloved duckling turns out to be a beautiful swan."
 summarySource: "Open Library"
 cover: "/covers/the-ugly-duckling.jpg"
-spineColor: "#cfb290"
+coverSource: "Apple Books"
+spineColor: "#a9d4e7"
 ---

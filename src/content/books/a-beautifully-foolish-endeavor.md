@@ -10,5 +10,6 @@ pages: 452
 published: 2020
 goodreadsId: 49003616
 cover: "/covers/a-beautifully-foolish-endeavor.jpg"
-spineColor: "#f87008"
+coverSource: "Apple Books"
+spineColor: "#f88c2a"
 ---

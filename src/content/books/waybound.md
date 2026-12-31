@@ -9,4 +9,7 @@ finished: 2024-01-22
 pages: 518
 published: 2023
 goodreadsId: 173338910
+cover: "/covers/waybound.jpg"
+coverSource: "Google Books"
+spineColor: "#094473"
 ---

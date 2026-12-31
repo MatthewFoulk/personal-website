@@ -12,5 +12,6 @@ goodreadsId: 43895031
 summary: "A tournament approaches.\n\nAll around the world, great clans and sects prepare their disciples to fight against one another in a competition of young Underlords. Even the Blackflame Empire is drawn in, but their youth are not strong enough to compete.\n\nYet."
 summarySource: "Open Library"
 cover: "/covers/underlord.jpg"
-spineColor: "#cd954e"
+coverSource: "Google Books"
+spineColor: "#d5b16f"
 ---

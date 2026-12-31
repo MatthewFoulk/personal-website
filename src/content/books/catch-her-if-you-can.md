@@ -9,4 +9,7 @@ finished: 2026-02-07
 pages: 325
 published: 2026
 goodreadsId: 237390793
+cover: "/covers/catch-her-if-you-can.jpg"
+coverSource: "Apple Books"
+spineColor: "#0871b4"
 ---

@@ -7,7 +7,8 @@ pages: 322
 published: 2020
 goodreadsId: 45007887
 cover: "/covers/lady-clementine.jpg"
-spineColor: "#fcc491"
+coverSource: "Apple Books"
+spineColor: "#fdc491"
 ---
 
 ## Review

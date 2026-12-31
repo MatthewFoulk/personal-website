@@ -9,7 +9,8 @@ pages: 540
 published: 2020
 goodreadsId: 55423083
 cover: "/covers/wintersteel.jpg"
-spineColor: "#4898cd"
+coverSource: "Google Books"
+spineColor: "#34698f"
 ---
 
 ## Review

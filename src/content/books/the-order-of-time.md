@@ -10,5 +10,6 @@ goodreadsId: 36442813
 summary: "\"Why do we remember the past and not the future? What does it mean for time to \"flow\"? Do we exist in time or does time exist in us? In lyric, accessible prose, Carlo Rovelli invites us to consider questions about the nature of time that continue to puzzle physicists and philosophers alike\"--"
 summarySource: "Open Library"
 cover: "/covers/the-order-of-time.jpg"
-spineColor: "#131112"
+coverSource: "Apple Books"
+spineColor: "#0e0e09"
 ---

@@ -8,5 +8,6 @@ pages: 416
 published: 2013
 goodreadsId: 15861491
 cover: "/covers/the-fall-of-five.jpg"
-spineColor: "#6b6c71"
+coverSource: "Apple Books"
+spineColor: "#4e4d52"
 ---

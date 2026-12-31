@@ -8,4 +8,7 @@ finished: 2022-01-01
 pages: 21
 published: 2012
 goodreadsId: 22823333
+cover: "/covers/the-eleventh-metal.jpg"
+coverSource: "manual"
+spineColor: "#030302"
 ---

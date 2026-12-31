@@ -10,5 +10,6 @@ pages: 292
 published: 2017
 goodreadsId: 36332410
 cover: "/covers/skysworn.jpg"
-spineColor: "#09706e"
+coverSource: "Google Books"
+spineColor: "#0a706f"
 ---
