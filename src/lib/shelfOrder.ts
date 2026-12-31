@@ -11,9 +11,11 @@ type Sortable = {
 	rating?: number;
 };
 
-export type SortMode = 'read' | 'author' | 'title';
+export type SortMode = 'random' | 'read' | 'author' | 'title';
 
+// The first one is the default.
 export const SORT_MODES: { value: SortMode; label: string }[] = [
+	{ value: 'random', label: 'Random' },
 	{ value: 'read', label: 'Date read' },
 	{ value: 'author', label: 'Author' },
 	{ value: 'title', label: 'Title' },
@@ -31,24 +33,18 @@ function filingTitle(title: string): string {
 	return title.replace(/^(the|a|an)\s+/i, '');
 }
 
-// Keep each series together: walk the books in order, and the first time a series comes up,
-// place all of its books right there, in series order (#1, #2, #3…).
-function keepSeriesTogether<T extends Sortable>(books: T[]): T[] {
-	const result: T[] = [];
-	const seriesDone = new Set<string>();
-	for (const book of books) {
-		const series = book.series;
-		if (!series) {
-			result.push(book);
-		} else if (!seriesDone.has(series)) {
-			seriesDone.add(series);
-			const wholeSeries = books
-				.filter((b) => b.series === series)
-				.sort((a, b) => (a.seriesNumber ?? 0) - (b.seriesNumber ?? 0));
-			result.push(...wholeSeries);
-		}
-	}
-	return result;
+// Random order: every book gets a random number the first time it's sorted, and books are sorted by it.
+// The numbers stay the same until reshuffle() is called, so filtering keeps the same random order
+// (only the books that match stay, still in that order) instead of scrambling everything again.
+// Each page load starts fresh, so the shelf is in a new order every visit.
+const randomRank = new Map<string, number>();
+const rankOf = (book: Sortable) => {
+	const key = `${book.title}|${book.author}`;
+	if (!randomRank.has(key)) randomRank.set(key, Math.random());
+	return randomRank.get(key)!;
+};
+export function reshuffle() {
+	randomRank.clear();
 }
 
 // Newest finished first; books without a date go last (in the order they came in).
@@ -59,9 +55,9 @@ const oldestFirst = (a: Sortable, b: Sortable) =>
 
 export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 	const sorted = [...books]; // a copy: sort() changes the array it's called on
+	if (mode === 'random') return sorted.sort((a, b) => rankOf(a) - rankOf(b));
 	if (mode === 'title') {
-		// A–Z, each book on its own (grouping series would break up the alphabet).
-		// { numeric: true } puts "Book 2" before "Book 10".
+		// A–Z. { numeric: true } puts "Book 2" before "Book 10".
 		return sorted.sort((a, b) => filingTitle(a.title).localeCompare(filingTitle(b.title), undefined, { numeric: true }));
 	}
 	if (mode === 'author') {
@@ -76,7 +72,7 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 	} else {
 		sorted.sort(newestFirst);
 	}
-	return keepSeriesTogether(sorted);
+	return sorted;
 }
 
 // --- Filters. An empty value means "don't filter on this".

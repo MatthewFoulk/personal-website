@@ -297,48 +297,25 @@ export function createBookshelf(
 		});
 	};
 
-	// Group the books into blocks: each run of books from the same series is one block (kept together),
-	// every other book is a block of one.
-	const blocks: ShelfBook[][] = [];
-	for (const book of order) {
-		const last = blocks.at(-1);
-		if (book.series && last && last[0].series === book.series) last.push(book);
-		else blocks.push([book]);
-	}
-
-	let next = 0; // index of the next block to place
+	// Fill the shelves in the sort order, one row at a time.
+	let next = 0; // index of the next book to place
 	let row = 0;
-	while (next < blocks.length) {
+	while (next < order.length) {
 		const roll = rowRandom();
 		const mode = roll < 0.4 ? 'full' : roll < 0.65 ? 'end' : roll < 0.8 ? 'start' : 'middle';
 		const fill = mode === 'full' ? 1 : 0.6 + rowRandom() * 0.35;
 		const angle = THREE.MathUtils.degToRad(8 + rowRandom() * 7); // 8–15° lean
 
-		// Take whole blocks (a series, or a single book) until the row's share of the width is used up.
-		// A series that doesn't fit in what's left starts the next shelf instead of being split.
-		const rowBlocks: ShelfBook[][] = [];
+		// Take books until the row's share of the width is used up (always at least one).
+		const rowBooks: ShelfBook[] = [];
 		let used = 0;
-		while (next < blocks.length) {
-			const block = blocks[next];
-			const w = widthOf(block) + (rowBlocks.length ? BOOK_GAP : 0);
-			if (used + w <= SHELF_WIDTH * fill || (!rowBlocks.length && w <= SHELF_WIDTH)) {
-				// Fits (or it's the first block on the shelf and fits the full width: take it even if
-				// that makes this shelf fuller than planned).
-				rowBlocks.push(block);
-				used += w;
-				next++;
-			} else if (!rowBlocks.length) {
-				// A series longer than a whole shelf: take as many books as fit, the rest go on the next shelf.
-				let count = 0;
-				while (count < block.length && widthOf(block.slice(0, count + 1)) <= SHELF_WIDTH) count++;
-				rowBlocks.push(block.slice(0, count));
-				blocks[next] = block.slice(count);
-				break;
-			} else {
-				break;
-			}
+		while (next < order.length) {
+			const w = order[next].width * PX + (rowBooks.length ? BOOK_GAP : 0);
+			if (rowBooks.length && used + w > SHELF_WIDTH * fill) break;
+			rowBooks.push(order[next]);
+			used += w;
+			next++;
 		}
-		const rowBooks = rowBlocks.flat();
 
 		if (mode === 'full' || rowBooks.length < 4) {
 			standLeftToRight(rowBooks, row, 0);
@@ -353,15 +330,8 @@ export function createBookshelf(
 		} else {
 			// Two groups: the first from the left end, the second pushed to the right end.
 			// Which side of the gap leans: the left group's last book, the right group's first, or both.
-			// Split between blocks (never inside a series), at the boundary closest to 30–70% along.
-			const target = rowBooks.length * (0.3 + rowRandom() * 0.4);
-			let split = 0;
-			let count = 0;
-			for (const block of rowBlocks.slice(0, -1)) {
-				count += block.length;
-				if (Math.abs(count - target) < Math.abs(split - target)) split = count;
-			}
-			if (split === 0) split = Math.floor(target); // only one block on this shelf: split it after all
+			// Split somewhere 30–70% along.
+			const split = Math.floor(rowBooks.length * (0.3 + rowRandom() * 0.4));
 			const which = rowRandom();
 			const leanFirst = which < 0.6; // 60% (incl. "both")
 			const leanSecond = which >= 0.4; // 60% (incl. "both")

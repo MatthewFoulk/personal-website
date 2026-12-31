@@ -190,7 +190,7 @@ const thisYear = new Date().getFullYear();
 		<script>
 			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../../scripts/bookshelf3d';
-			import { sortBooks, filterBooks, ratingFiltered, type SortMode, type Filters } from '../../../lib/shelfOrder';
+			import { sortBooks, filterBooks, ratingFiltered, reshuffle, type SortMode, type Filters } from '../../../lib/shelfOrder';
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
 			const shelf = createBookshelf(
@@ -269,7 +269,7 @@ const thisYear = new Date().getFullYear();
 				const url = new URL(location.href);
 				const param = (name: string, value: string) =>
 					value ? url.searchParams.set(name, value) : url.searchParams.delete(name);
-				param('sort', mode === 'read' ? '' : mode);
+				param('sort', mode === 'random' ? '' : mode);
 				param('q', filters.search.trim());
 				param('year', filters.year);
 				// "rating=3-5", or "rating=4" when both ends are the same.
@@ -287,7 +287,10 @@ const thisYear = new Date().getFullYear();
 			}
 
 			for (const select of [sortSelect, yearSelect]) {
-				select.addEventListener('change', () => update(true));
+				select.addEventListener('change', () => {
+					if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
+					update(true);
+				});
 			}
 
 			// The rating range. While a handle is dragged ("input"), only the label and the highlighted part of
@@ -349,8 +352,8 @@ const thisYear = new Date().getFullYear();
 			// Start from the address. Every control is set (to its default when the address doesn't say),
 			// because the browser may have restored other choices from an earlier visit.
 			const params = new URLSearchParams(location.search);
-			sortSelect.value = params.get('sort') ?? 'read';
-			if (!sortSelect.value) sortSelect.value = 'read';
+			sortSelect.value = params.get('sort') ?? 'random';
+			if (!sortSelect.value) sortSelect.value = 'random'; // (an unknown ?sort= leaves the menu empty)
 			setFilters(params);
 			update(false);
 
