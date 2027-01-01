@@ -52,7 +52,9 @@ const YELLOW = '#ffd23f';
 const INK = '#0b2577';
 const SIGN_FONT = '"Arial Black", "Arial Bold", Impact, Arial, sans-serif';
 
-// Texture size for a cover: the case's shape (13.5 × 19), small enough to keep graphics memory modest.
+// Texture size for a cover: the case's shape (13.5 × 19), small enough to keep graphics memory modest and
+// scrolling smooth (every cover near the screen is drawn and uploaded as you scroll). The drawings scale to
+// any width (see drawAt360), so this is the only number to change for sharper covers.
 const TEX_W = 360;
 const TEX_H = Math.round((TEX_W * CASE_H) / CASE_W);
 
@@ -141,10 +143,18 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 	return lines;
 }
 
+// The cover and disc drawings were laid out on a canvas 360px wide (sticker sizes, fonts, the shine). Scale
+// the drawing so those numbers still fit whatever TEX_W is: w and h come back in those 360-wide units.
+function drawAt360(ctx: CanvasRenderingContext2D) {
+	const k = ctx.canvas.width / 360;
+	ctx.setTransform(k, 0, 0, k, 0, 0);
+	return { w: 360, h: ctx.canvas.height / k };
+}
+
 // The front cover: the poster (or, until it loads or if there's none, the title on blue), plus stickers:
 // "3×" for a movie I've watched three times, and a star for one of my favorites.
 function drawCover(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HTMLImageElement) {
-	const { width: w, height: h } = ctx.canvas;
+	const { w, h } = drawAt360(ctx);
 	if (poster) {
 		// Cover the whole case (the poster is a little narrower than a DVD cover, so a sliver is trimmed top and bottom).
 		const scale = Math.max(w / poster.width, h / poster.height);
@@ -194,7 +204,7 @@ function drawCover(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HT
 // The tray's inside, seen when the case is open: dark plastic with the disc. The disc's label is the
 // poster, cut to a ring.
 function drawDisc(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HTMLImageElement) {
-	const { width: w, height: h } = ctx.canvas;
+	const { w, h } = drawAt360(ctx);
 	ctx.fillStyle = '#16181f';
 	ctx.fillRect(0, 0, w, h);
 	ctx.strokeStyle = '#2a2d38';
@@ -233,11 +243,6 @@ function drawDisc(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HTM
 	ctx.arc(cx, cy, r * 0.1, 0, Math.PI * 2);
 	ctx.fillStyle = '#16181f';
 	ctx.fill();
-	// The title along the bottom of the tray.
-	ctx.fillStyle = '#8b90a0';
-	ctx.font = '18px Arial, sans-serif';
-	ctx.textAlign = 'center';
-	ctx.fillText(movie.title.toUpperCase().slice(0, 30), cx, h - 30);
 }
 
 // A shelf sign: yellow letters on blue, with a yellow rim (like the store's). Sized to its text.
@@ -462,7 +467,9 @@ export function createVideoWall(
 	})();
 
 	const cases: Case[] = movies.map((movie) => {
-		const coverMaterial = new THREE.MeshStandardMaterial({ map: blankTexture, roughness: 0.35 });
+		// A faint plastic sheen, no more: at full strength the key light's reflection laid a thin white film over
+		// the whole cover, lifting its darks and fading its colours.
+		const coverMaterial = new THREE.MeshPhysicalMaterial({ map: blankTexture, roughness: 0.35, specularIntensity: 0.05 });
 		// A box's six faces: right, left, top, bottom, front, back.
 		const cover = new THREE.Mesh(coverGeometry, [plastic, plastic, plastic, plastic, coverMaterial, insideMaterial]);
 		const tray = new THREE.Mesh(trayGeometry, [plastic, plastic, plastic, plastic, trayFront, plastic]);
