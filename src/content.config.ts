@@ -29,4 +29,27 @@ const books = defineCollection({
 	}),
 });
 
-export const collections = { books };
+// Each movie is one Markdown file in src/content/movies/, made by scripts/import-letterboxd.js from a Letterboxd
+// export (plus TMDB for the poster and details). The body of the file is my review, if I wrote one.
+const movies = defineCollection({
+	loader: glob({ pattern: '**/*.md', base: './src/content/movies' }),
+	schema: z.object({
+		title: z.string(),
+		released: z.number().int(), // the year it came out
+		director: z.string().optional(),
+		runtime: z.number().int().optional(), // minutes
+		genres: z.array(z.string()).default([]),
+		// Every time I watched it, oldest first. Empty when I don't know (marked watched without a date).
+		watched: z.array(z.coerce.date()).default([]),
+		rating: z.number().min(0.5).max(5).optional(), // mine, in half stars
+		publicRating: z.number().min(0).max(10).optional(), // TMDB's average, out of 10
+		liked: z.boolean().optional(), // the heart on Letterboxd
+		favorite: z.boolean().optional(), // one of my four favorites on Letterboxd
+		summary: z.string().optional(),
+		poster: z.string().optional(), // path in public/, e.g. "/posters/inception.jpg"
+		tmdbId: z.number().int().optional(), // used by the scripts to look the movie up exactly
+		letterboxd: z.string().optional(), // the movie's Letterboxd link
+	}),
+});
+
+export const collections = { books, movies };

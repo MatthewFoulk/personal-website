@@ -9,7 +9,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "import-movies": "node scripts/import-letterboxd.js"
   },
   "dependencies": {
     "astro": "^7.5.2",
