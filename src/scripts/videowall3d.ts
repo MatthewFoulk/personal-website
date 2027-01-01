@@ -25,8 +25,7 @@ export type ShelfMovie = {
 	poster?: string;
 	summary?: string;
 	review?: string;
-	liked?: boolean;
-	favorite?: boolean;
+	favorite?: boolean; // one of the four on my Letterboxd profile, or hearted there
 	letterboxd?: string;
 };
 
@@ -152,7 +151,8 @@ function drawAt360(ctx: CanvasRenderingContext2D) {
 }
 
 // The front cover: the poster (or, until it loads or if there's none, the title on blue), plus stickers:
-// "3×" for a movie I've watched three times, and a star for one of my favorites.
+// "3×" for a movie I've watched three times, and a heart for one of my favorites (a heart, not a star, so it
+// isn't mistaken for a rating).
 function drawCover(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HTMLImageElement) {
 	const { w, h } = drawAt360(ctx);
 	if (poster) {
@@ -198,7 +198,7 @@ function drawCover(ctx: CanvasRenderingContext2D, movie: ShelfMovie, poster?: HT
 		ctx.textBaseline = 'alphabetic';
 	};
 	if (movie.dates.length > 1) sticker(w - 52, 52, YELLOW, INK, `${movie.dates.length}×`, 32);
-	if (movie.favorite) sticker(52 + 10, 52, INK, YELLOW, '★', 44);
+	if (movie.favorite) sticker(52 + 10, 52, INK, YELLOW, '♥', 58); // (a heart glyph runs small: a bigger size matches the 3× sticker)
 }
 
 // The tray's inside, seen when the case is open: dark plastic with the disc. The disc's label is the
@@ -659,8 +659,7 @@ export function createVideoWall(
 		if (movie.rating) {
 			add('span', 'movie-stars', stars(movie.rating), ratings).setAttribute('aria-label', `My rating: ${movie.rating} out of 5`);
 		} else add('span', '', 'Not rated', ratings);
-		if (movie.favorite) add('span', 'movie-badge', 'Favorite', ratings);
-		else if (movie.liked) add('span', 'movie-badge', '♥ Liked', ratings);
+		if (movie.favorite) add('span', 'movie-badge', '♥ Favorite', ratings);
 		if (movie.publicRating) add('span', 'movie-public', `TMDB ${movie.publicRating.toFixed(1)}/10`, ratings);
 		const format = (date: string) =>
 			new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });

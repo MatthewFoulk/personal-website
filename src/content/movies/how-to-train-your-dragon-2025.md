@@ -10,5 +10,4 @@ poster: "/posters/how-to-train-your-dragon-2025.jpg"
 tmdbId: 1087192
 letterboxd: "https://boxd.it/F7Je"
 watched: []
-liked: true
 ---

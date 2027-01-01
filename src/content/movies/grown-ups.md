@@ -10,5 +10,4 @@ poster: "/posters/grown-ups.jpg"
 tmdbId: 38365
 letterboxd: "https://boxd.it/169a"
 watched: []
-liked: true
 ---

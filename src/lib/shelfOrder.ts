@@ -16,6 +16,7 @@ export type Sortable = {
 	published?: number; // the year
 	genres?: string[]; // movies: every genre it has (the Genre filter matches any of them)
 	tags?: string; // more words the search box matches (movies: the genres)
+	favorite?: boolean; // movies: one of my favorites (the four on my Letterboxd profile, or hearted there)
 };
 
 // Books and movies share the sorts underneath; some have a second name, so a movie's address says
@@ -133,9 +134,10 @@ export type Filters = {
 	minRating: number; // the rating range, in whole stars: 1 to 5 means "any rating"
 	maxRating: number;
 	genre?: string; // movies: one of its genres ("Animation")
+	pick?: '' | 'favorites'; // movies: only my favorites
 };
 
-export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5, genre: '' };
+export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5, genre: '', pick: '' };
 
 // Which decade a book was published in, as the decade filter and the decades chart name it:
 // 1994 -> "1990"; anything before 1900 is one group, "old" (only a few books, centuries apart).
@@ -168,6 +170,7 @@ export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T
 			return false;
 		if (filters.decade && decadeOf(book.published) !== filters.decade) return false;
 		if (filters.genre && !book.genres?.includes(filters.genre)) return false;
+		if (filters.pick === 'favorites' && !book.favorite) return false;
 		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
 		// Unrated books only show while the range is the full 1★–5★.
 		if (ratingFiltered(filters)) {

@@ -67,6 +67,7 @@ export function initShelfControls<T extends Item>(
 	const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
 	const decadeSelect = document.getElementById('filter-decade') as HTMLSelectElement;
 	const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement | null; // (Movies only)
+	const pickBox = document.getElementById('filter-pick') as HTMLInputElement | null; // the Favorites checkbox (Movies only)
 	const charts = [...document.querySelectorAll<HTMLElement>('.chart')];
 	const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
 	const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
@@ -88,6 +89,7 @@ export function initShelfControls<T extends Item>(
 			minRating: Number(ratingMin.value),
 			maxRating: Number(ratingMax.value),
 			genre: genreSelect?.value ?? '',
+			pick: pickBox?.checked ? 'favorites' : '',
 		};
 		const order = sortBooks(filterBooks(items, filters), mode);
 
@@ -110,7 +112,7 @@ export function initShelfControls<T extends Item>(
 			listElement.append(listItems.get(item.id)!); // append() moves an existing element
 		}
 
-		const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || filters.genre || ratingFiltered(filters));
+		const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || filters.genre || filters.pick || ratingFiltered(filters));
 
 		// The charts: mark the column of the active year / decade (the others fade). Clicking it again
 		// turns the filter off: its link goes to the page with no filters while it's selected.
@@ -143,6 +145,7 @@ export function initShelfControls<T extends Item>(
 		param('year', filters.year);
 		param('decade', filters.decade);
 		param('genre', filters.genre ?? '');
+		param('only', filters.pick ?? '');
 		// "rating=3-5", or "rating=4" when both ends are the same.
 		param(
 			'rating',
@@ -157,7 +160,7 @@ export function initShelfControls<T extends Item>(
 		shelf.arrange(order, animate, mode);
 	}
 
-	for (const select of [sortSelect, yearSelect, decadeSelect, ...(genreSelect ? [genreSelect] : [])]) {
+	for (const select of [sortSelect, yearSelect, decadeSelect, ...(genreSelect ? [genreSelect] : []), ...(pickBox ? [pickBox] : [])]) {
 		select.addEventListener('change', () => {
 			if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
 			update(true);
@@ -201,6 +204,7 @@ export function initShelfControls<T extends Item>(
 	clearButton.addEventListener('click', () => {
 		searchInput.value = yearSelect.value = decadeSelect.value = '';
 		if (genreSelect) genreSelect.value = '';
+		if (pickBox) pickBox.checked = false;
 		ratingMin.value = '1';
 		ratingMax.value = '5';
 		showRatingRange();
@@ -215,6 +219,7 @@ export function initShelfControls<T extends Item>(
 		yearSelect.value = params.get('year') ?? '';
 		decadeSelect.value = params.get('decade') ?? '';
 		if (genreSelect) genreSelect.value = params.get('genre') ?? '';
+		if (pickBox) pickBox.checked = params.get('only') === 'favorites';
 		// "rating=3-5" or "rating=4" (range inputs clamp anything outside 1–5 by themselves).
 		const [low, high = low] = (params.get('rating') ?? '1-5').split('-');
 		ratingMin.value = low;

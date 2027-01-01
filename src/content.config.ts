@@ -44,7 +44,7 @@ const movies = defineCollection({
 		rating: z.number().min(0.5).max(5).optional(), // mine, in half stars
 		publicRating: z.number().min(0).max(10).optional(), // TMDB's average, out of 10
 		liked: z.boolean().optional(), // the heart on Letterboxd
-		favorite: z.boolean().optional(), // one of my four favorites on Letterboxd
+		favorite: z.boolean().optional(), // one of my four favorites on Letterboxd (the site treats a like the same)
 		summary: z.string().optional(),
 		poster: z.string().optional(), // path in public/, e.g. "/posters/inception.jpg"
 		tmdbId: z.number().int().optional(), // used by the scripts to look the movie up exactly

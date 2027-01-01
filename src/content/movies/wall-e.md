@@ -10,5 +10,4 @@ poster: "/posters/wall-e.jpg"
 tmdbId: 10681
 letterboxd: "https://boxd.it/1VEo"
 watched: []
-liked: true
 ---

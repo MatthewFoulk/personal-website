@@ -34,7 +34,7 @@ const watched = movie.data.watched;
 		{watched.length > 0 && <li>Watched: {watched.map(formatDate).join(', ')}</li>}
 		{movie.data.rating && <li>Rating: {movie.data.rating}/5</li>}
 		{movie.data.publicRating && <li>TMDB rating: {movie.data.publicRating}/10</li>}
-		{movie.data.favorite && <li>One of my favorites</li>}
+		{(movie.data.favorite || movie.data.liked) && <li>♥ One of my favorites</li>}
 	</ul>
 
 	{movie.data.summary &&

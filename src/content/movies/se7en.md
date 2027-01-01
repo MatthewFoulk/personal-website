@@ -11,5 +11,4 @@ tmdbId: 807
 letterboxd: "https://boxd.it/29zs"
 watched: []
 rating: 5
-liked: true
 ---

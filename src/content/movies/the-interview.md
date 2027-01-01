@@ -10,5 +10,4 @@ poster: "/posters/the-interview.jpg"
 tmdbId: 228967
 letterboxd: "https://boxd.it/6KQ4"
 watched: []
-liked: true
 ---

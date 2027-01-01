@@ -37,8 +37,8 @@ const unsorted: ShelfMovie[] = movies.map((movie) => {
 		poster: movie.data.poster,
 		summary: movie.data.summary,
 		review: movie.body?.trim() || undefined,
-		liked: movie.data.liked,
-		favorite: movie.data.favorite,
+		// A favorite: one of the four on my Letterboxd profile, or any movie I hearted. Treated the same everywhere.
+		favorite: Boolean(movie.data.favorite || movie.data.liked),
 		letterboxd: movie.data.letterboxd,
 	};
 });
@@ -172,6 +172,7 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 				decades={decadeBars}
 				decadeVerb="Released"
 				genres={allGenres.map(([name, count]) => ({ name, count }))}
+				favorites={unsorted.filter((m) => m.favorite).length}
 			/>
 			<div id="spacer" class="shelf-stage">
 				<canvas id="scene" aria-hidden="true"></canvas>
