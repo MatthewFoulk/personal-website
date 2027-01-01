@@ -1,7 +1,30 @@
 ---
 // The footer on every page: just a link to the credits. Plain text; a page's own styles can dress it up.
+// It always sits at the bottom: on a short page, at the bottom of the window rather than just under the content.
 ---
 
 <footer class="site-footer">
 	<a href="/credits">Credits</a>
 </footer>
+
+<style is:global>
+	/* The page is a column at least as tall as the window, and the footer takes up any space left above it.
+	   (In a column like this, an element centred with margin: 0 auto shrinks to its content's width unless it
+	   has a width of its own: see the tabs, <main> and footer in ShelvesLayout.) */
+	body {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		min-height: 100vh;
+		min-height: 100dvh; /* (phones: the window's height without the browser's bars) */
+	}
+	/* The browser's default 8px around the page, as padding instead of margin, so it counts inside that height.
+	   :where() keeps this weaker than a layout's own body margin (the shelves pages have none). */
+	:where(body) {
+		margin: 0;
+		padding: 8px;
+	}
+	.site-footer {
+		margin-top: auto;
+	}
+</style>

@@ -468,7 +468,8 @@ export function createBookshelf(
 		for (let r = 0; r < rows; r++) {
 			const boardY = caseTop - (r + 1) * ROW_HEIGHT; // board under row r
 			caseParts.push(addBox(SHELF_WIDTH, BOARD, CASE_DEPTH, 0, boardY - BOARD / 2, 0, wood));
-			caseParts.push(addBox(SHELF_WIDTH, RAIL, 0.05, 0, railMiddle(r + 1), CASE_DEPTH / 2 - 0.025, wood));
+			// The rail along the top of the next shelf down (the bottom board has no shelf under it, so no rail).
+			if (r + 1 < rows) caseParts.push(addBox(SHELF_WIDTH, RAIL, 0.05, 0, railMiddle(r + 1), CASE_DEPTH / 2 - 0.025, wood));
 		}
 	}
 

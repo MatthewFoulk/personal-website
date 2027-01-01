@@ -68,6 +68,7 @@ const path = Astro.url.pathname;
 			}
 			body {
 				margin: 0;
+				padding: 0;
 				background: var(--bg);
 				color: var(--text);
 				font-family: var(--font);
@@ -86,15 +87,19 @@ const path = Astro.url.pathname;
 				white-space: nowrap;
 			}
 			main {
-				max-width: 1000px;
+				box-sizing: border-box; /* full width up to 1000px plus the padding, centred (see Footer.astro) */
+				width: 100%;
+				max-width: calc(1000px + 3rem);
 				margin: 0 auto;
 				padding: 2rem 1.5rem 4rem;
 			}
 		
 	/* The footer: small and quiet, under everything. */
 	.site-footer {
-		max-width: 1000px;
-		margin: 0 auto;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: calc(1000px + 3rem);
+		margin: auto auto 0; /* auto on top: pushed to the bottom of a short page (see Footer.astro) */
 		padding: 2rem 1.5rem;
 		font-size: 0.85rem;
 	}
@@ -182,7 +187,9 @@ const path = Astro.url.pathname;
 		flex-wrap: wrap; /* a very narrow screen: the page's button drops below the tabs rather than squeezing them */
 		justify-content: space-between;
 		gap: 0.5rem 0.75rem;
-		max-width: 1000px; /* lines up with <main> below */
+		box-sizing: border-box;
+		width: 100%;
+		max-width: calc(1000px + 3rem); /* lines up with <main> below */
 		margin: 0 auto;
 		padding: 1.5rem 1.5rem 0;
 	}

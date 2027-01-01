@@ -25,3 +25,11 @@ const formatDate = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 
 		<Content />
 	</article>
 </BaseLayout>
+
+<style>
+	/* Pictures in a piece never run wider than the page. */
+	article :global(img) {
+		max-width: 100%;
+		height: auto;
+	}
+</style>

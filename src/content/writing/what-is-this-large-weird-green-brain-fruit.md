@@ -7,6 +7,9 @@ date: 2021-10-10
 
 It is called an Osage orange and is found in most of the United States and some parts of Canada. Though edible, both humans and other animals agree that it doesn’t taste great.
 
+![Two bumpy, lime-green Osage oranges on the grass, one oozing white latex where its stem broke off.](/writing/osage-orange.jpg)
+*Photo: Mahieddine23, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Maclura_pomifera_fruit.JPG)*
+
 **Long Answer:**
 
 While it is commonly called an Osage orange, the fruit/tree goes by many names including, hedge apple, horse-apple, bodark, bois d’arc, yellow wood, mock-orange, bow-wood, monkey ball, and monkey brain. Scientifically, it is referred to as *Maclura pomifera*.
