@@ -1,21 +1,40 @@
-// Sorting and filtering the bookshelf (3D shelf and list view).
+// Sorting and filtering the shelves (the books' 3D shelf, the movies' wall, and both list views).
 // Used twice: at build time, for the order the page starts in (and the filter menus' choices), and in the
 // browser, whenever the sort or a filter changes.
-// Works on anything with these fields (the page's ShelfBook objects have them all).
-type Sortable = {
+// Works on anything with these fields. A movie fills them in too: its director is the "author", its
+// latest watch is "finished", its release year is "published" and its runtime is "pages".
+export type Sortable = {
 	title: string;
 	author: string;
 	series?: string;
 	seriesNumber?: number;
-	finished?: string; // "2026-10-26": dates written this way sort correctly as plain text
+	finished?: string; // "2026-10-26": dates written this way sort correctly as plain text. The latest, for a rewatch.
+	first?: string; // the first time (movies: the first of several watches)
+	dates?: string[]; // every time (movies): the Year filter matches any of them
 	rating?: number;
 	pages?: number;
 	published?: number; // the year
+	genre?: string; // the main genre (movies)
+	tags?: string; // more words the search box matches (movies: the genres)
 };
 
-export type SortMode = 'random' | 'read' | 'author' | 'title' | 'pages' | 'published';
+// Books and movies share the sorts underneath; some have a second name, so a movie's address says
+// ?sort=watched rather than ?sort=read.
+export type SortMode =
+	| 'random'
+	| 'read'
+	| 'watched'
+	| 'first'
+	| 'author'
+	| 'title'
+	| 'pages'
+	| 'runtime'
+	| 'published'
+	| 'released'
+	| 'rating'
+	| 'genre';
 
-// The first one is the default.
+// Each page's Sort by menu. The first one is the default.
 export const SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'random', label: 'Random' },
 	{ value: 'read', label: 'Date read' },
@@ -23,6 +42,16 @@ export const SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'title', label: 'Title' },
 	{ value: 'pages', label: 'Page count' },
 	{ value: 'published', label: 'Date published' },
+];
+export const MOVIE_SORT_MODES: { value: SortMode; label: string }[] = [
+	{ value: 'random', label: 'Random' },
+	{ value: 'watched', label: 'Last watched' },
+	{ value: 'first', label: 'First watched' },
+	{ value: 'title', label: 'Title' },
+	{ value: 'released', label: 'Date released' },
+	{ value: 'rating', label: 'My rating' },
+	{ value: 'runtime', label: 'Runtime' },
+	{ value: 'genre', label: 'Genre' },
 ];
 
 // "Brandon Sanderson" -> "Sanderson". A trailing "Jr." or "III" is skipped ("Bill Martin Jr." -> "Martin").
@@ -56,19 +85,35 @@ const newestFirst = (a: Sortable, b: Sortable) => (b.finished ?? '').localeCompa
 // Oldest finished first; again, books without a date go last.
 const oldestFirst = (a: Sortable, b: Sortable) =>
 	a.finished && b.finished ? a.finished.localeCompare(b.finished) : Number(!a.finished) - Number(!b.finished);
+const byTitle = (a: Sortable, b: Sortable) =>
+	filingTitle(a.title).localeCompare(filingTitle(b.title), undefined, { numeric: true });
 
 export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 	const sorted = [...books]; // a copy: sort() changes the array it's called on
 	if (mode === 'random') return sorted.sort((a, b) => rankOf(a) - rankOf(b));
 	if (mode === 'title') {
 		// A–Z. { numeric: true } puts "Book 2" before "Book 10".
-		return sorted.sort((a, b) => filingTitle(a.title).localeCompare(filingTitle(b.title), undefined, { numeric: true }));
+		return sorted.sort(byTitle);
 	}
-	if (mode === 'pages') {
+	if (mode === 'pages' || mode === 'runtime') {
 		// Longest first; books without a page count go last.
 		return sorted.sort((a, b) => (b.pages ?? -1) - (a.pages ?? -1));
 	}
-	if (mode === 'published') {
+	if (mode === 'rating') {
+		// Highest first; unrated last. Same rating: A–Z.
+		return sorted.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || byTitle(a, b));
+	}
+	if (mode === 'genre') {
+		// By main genre A–Z (none last), then title.
+		return sorted.sort(
+			(a, b) => Number(!a.genre) - Number(!b.genre) || (a.genre ?? '').localeCompare(b.genre ?? '') || byTitle(a, b),
+		);
+	}
+	if (mode === 'first') {
+		// By the first time: newest first, undated last.
+		return sorted.sort((a, b) => (b.first ?? '').localeCompare(a.first ?? '') || newestFirst(a, b));
+	}
+	if (mode === 'published' || mode === 'released') {
 		// Newest first (like Date read); books without a year go last. Same year: newest read first.
 		return sorted.sort((a, b) => (b.published ?? -Infinity) - (a.published ?? -Infinity) || newestFirst(a, b));
 	}
@@ -89,8 +134,8 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 
 // --- Filters. An empty value means "don't filter on this".
 export type Filters = {
-	search: string; // matched against the title, author and series
-	year: string; // "2025", or "none" for books without a finish date
+	search: string; // matched against the title, author and series (and a movie's genres)
+	year: string; // "2025", or "none" for books without a finish date. A movie matches if any watch was then.
 	decade: string; // published in: "1990" (the 1990s), or "old" (before 1900). See decadeOf().
 	minRating: number; // the rating range, in whole stars: 1 to 5 means "any rating"
 	maxRating: number;
@@ -123,9 +168,10 @@ function simplify(text: string): string {
 export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T[] {
 	const search = simplify(filters.search.trim());
 	return books.filter((book) => {
-		if (search && !simplify(`${book.title} ${book.author} ${book.series ?? ''}`).includes(search)) return false;
+		if (search && !simplify(`${book.title} ${book.author} ${book.series ?? ''} ${book.tags ?? ''}`).includes(search)) return false;
 		if (filters.year === 'none' && book.finished) return false;
-		if (filters.year && filters.year !== 'none' && !book.finished?.startsWith(filters.year)) return false;
+		if (filters.year && filters.year !== 'none' && !(book.dates ?? [book.finished ?? '']).some((d) => d.startsWith(filters.year)))
+			return false;
 		if (filters.decade && decadeOf(book.published) !== filters.decade) return false;
 		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
 		// Unrated books only show while the range is the full 1★–5★.
@@ -139,7 +185,9 @@ export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T
 
 // The choices for the Year menu, from the books themselves: newest year first.
 export function filterChoices<T extends Sortable>(books: T[]) {
-	const years = [...new Set(books.flatMap((b) => (b.finished ? [b.finished.slice(0, 4)] : [])))].sort().reverse();
+	const years = [...new Set(books.flatMap((b) => (b.dates ?? (b.finished ? [b.finished] : [])).map((d) => d.slice(0, 4))))]
+		.sort()
+		.reverse();
 	const undated = books.some((b) => !b.finished);
 	return { years, undated };
 }

@@ -5,17 +5,19 @@ import Footer from '../components/Footer.astro';
 // A page uses it like this, and its own content appears where <slot /> is:
 //   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
 // Pages that have both a cool view and a simple view add viewToggle, which shows the Cool | Simple switch.
+// theme picks the colors: "books" (oxblood leather, the default) or "movies" (video-rental blue and yellow).
 interface Props {
 	title: string;
 	viewToggle?: boolean;
+	theme?: 'books' | 'movies';
 }
-const { title, viewToggle = false } = Astro.props;
+const { title, viewToggle = false, theme = 'books' } = Astro.props;
 
 // The current address (e.g. "/shelves/books"), used to mark which tab is selected.
 const path = Astro.url.pathname;
 ---
 
-<html lang="en">
+<html lang="en" data-theme={theme}>
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -42,11 +44,32 @@ const path = Astro.url.pathname;
 				--muted: #dcc6b4; /* secondary text */
 				--accent: #d9a35b; /* links, highlights */
 				--font: Georgia, 'Times New Roman', serif;
+				/* The names the shared styles use (src/styles/shelf-page.css, the header, the tabs, the charts).
+				   Each theme sets these; the books theme maps them onto the oxblood colors above. */
+				--bg: var(--oxblood-dark); /* page background */
+				--control: var(--oxblood); /* secondary controls: filter pills, menus */
+				--control-line: var(--oxblood-light); /* their borders, the pressed half of a switch */
+				--text: var(--paper); /* main text */
+				--tab-dim: rgb(220 198 180 / 0.45); /* the tabs you're not on */
+				--heading-font: var(--font);
+			}
+			/* The movies theme: a video rental store. Blue walls, yellow signs, bold type. */
+			html[data-theme='movies'] {
+				--bg: #0e2f9e; /* keep in step with the scene background in videowall3d.ts */
+				--control: #0a2378;
+				--control-line: #4a6ad6;
+				--text: #ffffff;
+				--muted: #d6defb;
+				--accent: #ffd23f;
+				--ink: #0b2577; /* text on yellow */
+				--tab-dim: rgb(255 255 255 / 0.45);
+				--font: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+				--heading-font: 'Arial Black', 'Arial Bold', Impact, system-ui, sans-serif;
 			}
 			body {
 				margin: 0;
-				background: var(--oxblood-dark);
-				color: var(--paper);
+				background: var(--bg);
+				color: var(--text);
 				font-family: var(--font);
 				line-height: 1.5;
 			}
@@ -115,10 +138,10 @@ const path = Astro.url.pathname;
 		align-items: center;
 		gap: 1rem;
 		padding: 1rem 1.5rem;
-		border-bottom: 1px solid var(--oxblood);
+		border-bottom: 1px solid var(--control);
 	}
 	:global(.site-header a) {
-		color: var(--paper);
+		color: var(--text);
 		text-decoration: none;
 	}
 	:global(.site-header a:hover) {
@@ -128,7 +151,7 @@ const path = Astro.url.pathname;
 	:global(.view-switch) {
 		display: flex;
 		margin-left: auto;
-		border: 1px solid var(--oxblood-light);
+		border: 1px solid var(--control-line);
 		border-radius: 999px;
 		overflow: hidden;
 	}
@@ -146,8 +169,8 @@ const path = Astro.url.pathname;
 		}
 	}
 	:global(.view-switch button[aria-pressed='true']) {
-		background: var(--oxblood-light);
-		color: var(--paper);
+		background: var(--control-line);
+		color: var(--text);
 	}
 
 	/* The tabs double as the page title: title-sized, with the current one bright and underlined in gold,
@@ -169,21 +192,22 @@ const path = Astro.url.pathname;
 		gap: 0.2em 0.75em;
 		font-size: clamp(1.25rem, 5.2vw, 2rem); /* (5.2vw leaves room for a button beside them on phones) */
 		font-weight: bold;
+		font-family: var(--heading-font);
 		line-height: 1.2;
 	}
 	.tabs a {
 		padding-bottom: 0.1em;
-		color: rgb(220 198 180 / 0.45);
+		color: var(--tab-dim);
 		text-decoration: none;
 		border-bottom: 3px solid transparent; /* every tab has the border, so they're all the same height */
 		transition: color 0.15s;
 	}
 	.tabs a:hover,
 	.tabs a:focus-visible {
-		color: var(--paper);
+		color: var(--text);
 	}
 	.tabs a[aria-current='page'] {
-		color: var(--paper);
+		color: var(--text);
 		border-bottom-color: var(--accent);
 	}
 </style>

@@ -1,0 +1,386 @@
+---
+// The Movies tab: stats about what I've watched at the top, then every movie as a DVD case on the wall of a
+// video rental store (or, with the toggle, a plain grid of posters: "list view").
+// Built like the Books tab, and shares most of its parts: the controls (ShelfControls.astro and
+// src/scripts/shelfControls.ts), the sorting and filtering (src/lib/shelfOrder.ts), the charts
+// (BarChart.astro) and their styles (src/styles/shelf-page.css). The 3D wall is src/scripts/videowall3d.ts.
+import { getCollection } from 'astro:content';
+import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
+import BarChart from '../../../components/BarChart.astro';
+import ShelfControls from '../../../components/ShelfControls.astro';
+import type { ShelfMovie } from '../../../scripts/videowall3d';
+import { sortBooks, filterChoices, MOVIE_SORT_MODES } from '../../../lib/shelfOrder';
+import { decadeBars as decadeBarsFor } from '../../../lib/chartBars';
+import '../../../styles/shelf-page.css';
+
+const movies = await getCollection('movies');
+const day = (date: Date) => date.toISOString().slice(0, 10); // "2025-03-04"
+
+// Everything the wall needs about each movie, in the shape the shared sort and filters expect
+// (see the ShelfMovie type in videowall3d.ts for which field is which).
+const unsorted: ShelfMovie[] = movies.map((movie) => {
+	const dates = movie.data.watched.map(day).sort();
+	return {
+		id: movie.id,
+		title: movie.data.title,
+		author: movie.data.director ?? '',
+		director: movie.data.director,
+		finished: dates.at(-1),
+		first: dates[0],
+		dates,
+		rating: movie.data.rating,
+		publicRating: movie.data.publicRating,
+		pages: movie.data.runtime,
+		published: movie.data.released,
+		genre: movie.data.genres[0],
+		genres: movie.data.genres,
+		tags: movie.data.genres.join(' '),
+		poster: movie.data.poster,
+		summary: movie.data.summary,
+		review: movie.body?.trim() || undefined,
+		liked: movie.data.liked,
+		favorite: movie.data.favorite,
+		letterboxd: movie.data.letterboxd,
+	};
+});
+const shelfMovies = sortBooks(unsorted, 'watched');
+const choices = filterChoices(unsorted);
+
+// --- The stats.
+const thisYear = new Date().getFullYear();
+const total = unsorted.length;
+const watchedThisYear = unsorted.filter((m) => m.dates.some((d) => d.startsWith(String(thisYear)))).length;
+const rated = unsorted.filter((m) => m.rating);
+const average = rated.length ? rated.reduce((sum, m) => sum + m.rating!, 0) / rated.length : 0;
+const mostRecent = shelfMovies.find((m) => m.finished); // sorted by last watched, so the first with a date
+
+// Ratings, in whole stars (rounded, like the rating filter, so the counts agree).
+const ratingsBreakdown = [5, 4, 3, 2, 1].map((stars) => ({
+	stars,
+	count: rated.filter((m) => Math.round(m.rating!) === stars).length,
+}));
+// The genres I watch most (the search box matches genres, so each links to a search).
+const genreCounts = new Map<string, number>();
+for (const movie of unsorted) for (const genre of movie.genres) genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
+const topGenres = [...genreCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+
+// --- The charts. Movies watched each year: a movie counts once in every year I watched it (twice in one
+// year is still one). Every year from the first to the last, empty ones included.
+const perYear = new Map<number, number>();
+for (const movie of unsorted) {
+	for (const year of new Set(movie.dates.map((d) => Number(d.slice(0, 4))))) perYear.set(year, (perYear.get(year) ?? 0) + 1);
+}
+const years = [...perYear.keys()];
+const yearBars = years.length
+	? Array.from({ length: Math.max(...years) - Math.min(...years) + 1 }, (_, i) => Math.min(...years) + i).map((year) => ({
+			key: String(year),
+			label: String(year),
+			name: `Watched in ${year}`,
+			count: perYear.get(year) ?? 0,
+			href: `?year=${year}`,
+		}))
+	: [];
+const undated = unsorted.filter((m) => !m.dates.length).length;
+const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
+---
+
+<ShelvesLayout title="Movies · Shelves" viewToggle theme="movies">
+	<h1 class="visually-hidden">Movies</h1>
+
+	<button slot="tabs-end" id="stats-toggle" class="stats-toggle" type="button" aria-controls="stats-section" aria-expanded="true">Hide stats</button>
+	<script is:inline>
+		if (localStorage.getItem('stats') === 'hidden') document.documentElement.classList.add('stats-hidden');
+	</script>
+
+	<div id="stats-section">
+		<div class="stats">
+			<a class="stat stat-link" href="/shelves/movies/" data-filter>
+				<span class="stat-number">{total}</span>
+				<span class="stat-label">movies watched (all time)</span>
+			</a>
+			<a class="stat stat-link" href={`?year=${thisYear}`} data-filter>
+				<span class="stat-number">{watchedThisYear}</span>
+				<span class="stat-label">watched in {thisYear}</span>
+			</a>
+			<div class="stat">
+				<span class="stat-number">{average.toFixed(1)}★</span>
+				<span class="stat-label">average rating</span>
+			</div>
+			<div class="stat">
+				{mostRecent ? (
+					<a class="stat-title" href={`?open=${mostRecent.id}`}>{mostRecent.title} ({mostRecent.published})</a>
+				) : (
+					<span class="stat-title">—</span>
+				)}
+				<span class="stat-label">most recent watch</span>
+			</div>
+		</div>
+
+		<div class="lists charts">
+			<div class="list-card">
+				<h3>Movies watched per year</h3>
+				{yearBars.length ? <BarChart chart="year" label="Movies watched per year" bars={yearBars} /> : <p class="chart-empty">No watch dates yet.</p>}
+				{undated > 0 && (
+					<a class="chart-note" href="?year=none" data-filter>+ {undated} watched with no date</a>
+				)}
+			</div>
+			<div class="list-card">
+				<h3>Movies by decade released</h3>
+				<BarChart chart="decade" label="Movies by the decade they were released" bars={decadeBars} />
+			</div>
+		</div>
+
+		<div class="lists">
+			<div class="list-card">
+				<h3>Ratings</h3>
+				<ul>
+					{ratingsBreakdown.map(({ stars, count }) => (
+						<li>
+							<a href={`?rating=${stars}`} data-filter aria-label={`${stars} stars: ${count} movies`}>
+								<span>{'★'.repeat(stars)}</span>
+								<span>{count}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+			<div class="list-card">
+				<h3>Most-watched genres</h3>
+				<ul>
+					{topGenres.map(([genre, count]) => (
+						<li>
+							<a href={`?q=${encodeURIComponent(genre)}`} data-filter>
+								<span>{genre}</span>
+								<span>{count}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+		</div>
+	</div>
+
+	<Fragment slot="wide">
+		<section class="shelf-section" aria-label="Movie wall">
+			<ShelfControls
+				sortModes={MOVIE_SORT_MODES}
+				noun="movies"
+				searchPlaceholder="Search title, director or genre"
+				years={choices.years}
+				undated={choices.undated}
+				yearVerb="Watched"
+				decades={decadeBars}
+				decadeVerb="Released"
+			/>
+			<div id="spacer" class="shelf-stage">
+				<canvas id="scene" aria-hidden="true"></canvas>
+			</div>
+
+			<!-- The list view: a grid of posters (hidden visually while the 3D wall shows; screen readers still
+			     get it). Each links to the movie on Letterboxd for now. -->
+			<nav class="shelf-list" aria-label="Movies">
+				<ul>
+					{shelfMovies.map((movie) => (
+						<li data-id={movie.id}>
+							<a href={movie.letterboxd ?? '#'}>
+								{movie.poster ? (
+									<img data-src={movie.poster} alt="" width="200" height="300" loading="lazy" />
+								) : (
+									<span class="no-cover" aria-hidden="true">{movie.title}</span>
+								)}
+								<span class="list-title">{movie.title}</span>
+								<span class="list-author">{movie.published}{movie.director && ` · ${movie.director}`}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</nav>
+		</section>
+
+		<!-- Filled in and laid over the inside of an open case's cover by videowall3d.ts. -->
+		<div id="movie-panel" role="dialog" hidden></div>
+		<button id="movie-close" type="button" aria-label="Close (Escape)" hidden>✕ Close</button>
+
+		<noscript><style>.shelf-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; } .shelf-list img { display: none; }</style></noscript>
+
+		<script type="application/json" id="movie-data" set:html={JSON.stringify(shelfMovies).replace(/</g, '\\u003c')} />
+
+		<script>
+			import gsap from 'gsap';
+			import { createVideoWall, type ShelfMovie } from '../../../scripts/videowall3d';
+			import { initShelfControls } from '../../../scripts/shelfControls';
+
+			const movies: ShelfMovie[] = JSON.parse(document.getElementById('movie-data')!.textContent!);
+			const wall = createVideoWall(
+				document.getElementById('scene') as HTMLCanvasElement,
+				document.getElementById('spacer')!,
+				{ panel: document.getElementById('movie-panel')!, closeButton: document.getElementById('movie-close')! },
+				movies,
+			);
+			initShelfControls(movies, wall, 'movies');
+
+			// ?open=<movie id> opens that case (the "most recent watch" card uses it, and it's handy for testing).
+			const openId = new URLSearchParams(location.search).get('open');
+			if (openId) {
+				gsap.ticker.lagSmoothing(0);
+				const url = new URL(location.href);
+				url.searchParams.delete('open');
+				history.replaceState(history.state, '', url);
+				setTimeout(() => wall.openById(openId), 400);
+			}
+			// The "most recent watch" card: open the case in place instead of reloading the page.
+			for (const link of document.querySelectorAll<HTMLAnchorElement>('.stat-title[href^="?open="]')) {
+				link.addEventListener('click', (event) => {
+					event.preventDefault();
+					const id = new URL(link.href).searchParams.get('open')!;
+					const toolbar = document.querySelector<HTMLElement>('.shelf-toolbar')!;
+					window.scrollTo({ top: toolbar.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' });
+					setTimeout(() => wall.openById(id), 500);
+				});
+			}
+		</script>
+	</Fragment>
+</ShelvesLayout>
+
+<style is:global>
+	/* Movies only. The shared parts are in src/styles/shelf-page.css; the colors come from the movies theme
+	   in ShelvesLayout.astro. */
+
+	/* COOL VIEW: the stat cards and lists are yellow store cards, with a darker edge underneath. */
+	html:not(.simple) .stat,
+	html:not(.simple) .list-card {
+		background: var(--accent);
+		color: var(--ink);
+		border-radius: 10px;
+		padding: 1rem 1.15rem 0.9rem;
+		box-shadow:
+			0 4px 0 #c99a00,
+			0 10px 20px rgb(0 0 0 / 0.25);
+	}
+	html:not(.simple) .stat-number {
+		font-family: var(--heading-font);
+	}
+	html:not(.simple) .stat-label,
+	html:not(.simple) .list-card h3,
+	html:not(.simple) .chart-note,
+	html:not(.simple) .chart-empty {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	html:not(.simple) .stat-title,
+	html:not(.simple) .list-card li > a {
+		color: var(--ink);
+		font-weight: 700;
+	}
+	html:not(.simple) .stat-link:hover,
+	html:not(.simple) .stat-link:focus-visible {
+		transform: translateY(-2px);
+		box-shadow:
+			0 6px 0 #c99a00,
+			0 14px 24px rgb(0 0 0 / 0.3);
+	}
+	html:not(.simple) .stat-link {
+		transition: transform 0.15s, box-shadow 0.15s;
+	}
+	html:not(.simple) .stat-link:hover .stat-label,
+	html:not(.simple) .stat-link:focus-visible .stat-label,
+	html:not(.simple) .list-card li > a:hover,
+	html:not(.simple) .list-card li > a:focus-visible {
+		color: var(--bg);
+		text-decoration: underline;
+	}
+	/* Blue columns on the yellow cards. */
+	html:not(.simple) .list-card .chart {
+		--bar: var(--bg);
+	}
+	.chart-empty {
+		margin: 1rem 0 0;
+		font-size: 0.9rem;
+	}
+
+	/* The inside of an open case's cover: a printed insert. Placed and sized by the script every frame. */
+	#movie-panel {
+		position: fixed;
+		z-index: 3;
+		box-sizing: border-box;
+		overflow: auto;
+		padding: 1.1em 1.2em;
+		background: #f6f4ee;
+		color: var(--ink);
+		border-top: 0.35em solid var(--bg);
+		line-height: 1.4;
+		overscroll-behavior: contain;
+	}
+	#movie-panel[hidden] {
+		display: none;
+	}
+	#movie-panel p,
+	#movie-panel h2,
+	#movie-panel h3 {
+		margin: 0 0 0.6em;
+	}
+	.movie-title {
+		font-family: var(--heading-font);
+		font-size: 1.5em;
+		line-height: 1.1;
+		text-transform: uppercase;
+	}
+	.movie-facts {
+		font-weight: 700;
+	}
+	.movie-genres,
+	.movie-watched,
+	.movie-public {
+		color: #4a5578;
+		font-size: 0.9em;
+	}
+	.movie-ratings {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3em 0.7em;
+	}
+	.movie-stars {
+		color: var(--bg);
+		font-size: 1.25em;
+		letter-spacing: 0.05em;
+	}
+	.movie-badge {
+		padding: 0.05em 0.6em;
+		border-radius: 999px;
+		background: var(--accent);
+		font-size: 0.8em;
+		font-weight: 700;
+	}
+	.movie-review-heading {
+		font-size: 1em;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+	.movie-link {
+		color: var(--bg);
+		font-weight: 700;
+	}
+	#movie-close {
+		position: fixed;
+		z-index: 3;
+		top: 1rem;
+		right: 1.5rem;
+		border: none;
+		border-radius: 999px;
+		padding: 0.35rem 0.9rem;
+		background: var(--accent);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+		box-shadow: 0 3px 0 #c99a00;
+	}
+	#movie-close[hidden] {
+		display: none;
+	}
+	/* List view: posters. */
+	html.simple .shelf-list .no-cover {
+		background: var(--control);
+	}
+</style>

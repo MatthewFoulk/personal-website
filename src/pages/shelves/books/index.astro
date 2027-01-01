@@ -8,10 +8,14 @@ import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
 import * as stats from '../../../lib/stats';
 import { spineStyle } from '../../../lib/spines';
 import type { ShelfBook } from '../../../scripts/bookshelf3d';
-import { sortBooks, filterChoices, SORT_MODES, decadeOf, decadeName, OLD_BEFORE } from '../../../lib/shelfOrder';
+import { sortBooks, filterChoices, SORT_MODES } from '../../../lib/shelfOrder';
+import { decadeBars as decadeBarsFor } from '../../../lib/chartBars';
 import BarChart from '../../../components/BarChart.astro';
+import ShelfControls from '../../../components/ShelfControls.astro';
 // The simple view's look (Matt's): only applies while Simple is switched on. See the file for how.
 import '../../../styles/simple.css';
+// The parts Books and Movies share: stats cards, charts, controls, the 3D stage, list view.
+import '../../../styles/shelf-page.css';
 
 const books = await getCollection('books');
 
@@ -59,25 +63,8 @@ const yearBars = stats.booksPerYear(allBooks).map(({ year, books }) => ({
 }));
 const undated = stats.undatedCount(allBooks); // read before I tracked dates: not in the chart, linked under it
 
-// Books by the decade they were published in: "Before 1900" (if any), then every decade from the first to
-// the last, empty ones included. decadeOf() is the same function the decade filter uses, so they agree.
-const perDecade = new Map<string, number>();
-for (const book of unsorted) {
-	const decade = decadeOf(book.published);
-	if (decade) perDecade.set(decade, (perDecade.get(decade) ?? 0) + 1);
-}
-const decades = [...perDecade.keys()].filter((d) => d !== 'old').map(Number);
-const decadeKeys = [
-	...(perDecade.has('old') ? ['old'] : []),
-	...Array.from({ length: (Math.max(...decades) - Math.min(...decades)) / 10 + 1 }, (_, i) => String(Math.min(...decades) + i * 10)),
-];
-const decadeBars = decadeKeys.map((decade) => ({
-	key: decade,
-	label: decade === 'old' ? `<${OLD_BEFORE}` : decadeName(decade),
-	name: decade === 'old' ? `Published before ${OLD_BEFORE}` : `Published in the ${decadeName(decade)}`,
-	count: perDecade.get(decade) ?? 0,
-	href: `?decade=${decade}`,
-}));
+// Books by the decade they were published in (see src/lib/chartBars.ts).
+const decadeBars = decadeBarsFor(unsorted.map((book) => book.published), 'Published');
 ---
 
 <ShelvesLayout title="Books · Shelves" viewToggle>
@@ -164,48 +151,16 @@ const decadeBars = decadeKeys.map((decade) => ({
 	<!-- The shelf spans the full window width, so it goes in the layout's "wide" slot (below <main>). -->
 	<Fragment slot="wide">
 		<section class="shelf-section" aria-label="Bookshelf">
-			<div class="shelf-toolbar">
-				<label class="sort-control">
-					Sort by
-					<select id="sort" autocomplete="off">
-						{SORT_MODES.map(({ value, label }) => <option value={value}>{label}</option>)}
-					</select>
-				</label>
-				<!-- The count, and Clear, at the right end. Clear comes first so that appearing doesn't move the
-				     count, and nothing here can push the filters around as the count's text changes length. -->
-				<div class="shelf-results">
-					<button id="filter-clear" type="button" hidden>Clear filters</button>
-					<!-- aria-live: screen readers announce the new count when it changes. -->
-					<p id="shelf-status" class="shelf-status" aria-live="polite"></p>
-				</div>
-			</div>
-			<!-- Filters: each narrows the books down further (they combine). An empty choice means "all". -->
-			<div class="shelf-filters" role="search" aria-label="Filter the books">
-				<!-- The × inside the box clears just the search (shown only while there's text in it). -->
-				<div class="search-box">
-					<input id="filter-search" type="search" placeholder="Search title or author" aria-label="Search titles, authors and series" autocomplete="off" />
-					<button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
-				</div>
-				<select id="filter-year" aria-label="Year read" autocomplete="off">
-					<option value="">Any year</option>
-					{choices.years.map((year) => <option value={year}>Read in {year}</option>)}
-					{choices.undated && <option value="none">No date</option>}
-				</select>
-				<select id="filter-decade" aria-label="Decade published" autocomplete="off">
-					<option value="">Any decade</option>
-					{decadeBars.filter((bar) => bar.count).reverse().map((bar) => (
-						<option value={bar.key}>{bar.key === 'old' ? `Published before ${OLD_BEFORE}` : `Published ${bar.label}`}</option>
-					))}
-				</select>
-				<!-- Rating range: two sliders laid on top of each other make one track with two handles. -->
-				<div class="rating-range" role="group" aria-labelledby="rating-label">
-					<span id="rating-label" class="rating-label">Any rating</span>
-					<div class="range-track" id="rating-track">
-						<input id="rating-min" type="range" min="1" max="5" step="1" value="1" aria-label="Lowest rating, in stars" autocomplete="off" />
-						<input id="rating-max" type="range" min="1" max="5" step="1" value="5" aria-label="Highest rating, in stars" autocomplete="off" />
-					</div>
-				</div>
-			</div>
+			<ShelfControls
+				sortModes={SORT_MODES}
+				noun="books"
+				searchPlaceholder="Search title or author"
+				years={choices.years}
+				undated={choices.undated}
+				yearVerb="Read"
+				decades={decadeBars}
+				decadeVerb="Published"
+			/>
 			<!-- The stage: a tall box whose height is set by the script; the sticky 3D canvas lives inside it. -->
 			<div id="spacer" class="shelf-stage">
 				<canvas id="scene" aria-hidden="true"></canvas>
@@ -214,7 +169,7 @@ const decadeBars = decadeKeys.map((decade) => ({
 			<!-- The same books as a grid of covers: the list view. While the 3D shelf is showing, it's hidden visually
 			     but still there for screen readers and search engines. The covers use data-src instead of src, so
 			     they only download when list view is first opened (the script copies data-src into src). -->
-			<nav class="book-list" aria-label="Books">
+			<nav class="shelf-list" aria-label="Books">
 				<ul>
 					{shelfBooks.map((book) => (
 						<li data-id={book.id}>
@@ -242,7 +197,7 @@ const decadeBars = decadeKeys.map((decade) => ({
 		</div>
 		<button id="book-close" type="button" aria-label="Close book (Escape)" hidden>✕ Close</button>
 
-		<noscript><style>.book-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; } .book-list img { display: none; }</style></noscript>
+		<noscript><style>.shelf-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; } .shelf-list img { display: none; }</style></noscript>
 
 		<!-- Book data for the browser script. set:html puts the JSON in as-is (no HTML escaping), so every "<"
 		     is written as \u003c: a summary containing "</script>" can't end this tag early. -->
@@ -251,21 +206,7 @@ const decadeBars = decadeKeys.map((decade) => ({
 		<script>
 			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../../scripts/bookshelf3d';
-			import { sortBooks, filterBooks, ratingFiltered, reshuffle, type SortMode, type Filters } from '../../../lib/shelfOrder';
-
-			// --- Hide stats / Show stats (the class on <html> hides them; see the inline script near the top).
-			const statsToggle = document.getElementById('stats-toggle')!;
-			function showStatsButton() {
-				const hidden = document.documentElement.classList.contains('stats-hidden');
-				statsToggle.textContent = hidden ? 'Show stats' : 'Hide stats';
-				statsToggle.setAttribute('aria-expanded', String(!hidden));
-			}
-			statsToggle.addEventListener('click', () => {
-				const hidden = document.documentElement.classList.toggle('stats-hidden');
-				localStorage.setItem('stats', hidden ? 'hidden' : 'shown');
-				showStatsButton();
-			});
-			showStatsButton();
+			import { initShelfControls } from '../../../scripts/shelfControls';
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
 			const shelf = createBookshelf(
@@ -277,203 +218,8 @@ const decadeBars = decadeKeys.map((decade) => ({
 				},
 				books,
 			);
-			// --- Cool view (the 3D shelf) / simple view (the list of books). The Cool | Simple switch in the header
-			// (see ShelvesLayout.astro) puts the class "simple" on <html>, and the CSS hides one and shows the other.
-			// This part does what CSS can't: load the list's covers the first time it's shown (they use data-src,
-			// so the 242 images don't download unless someone opens the list), and pause the 3D drawing while it's hidden.
-			const toolbar = document.querySelector<HTMLElement>('.shelf-toolbar')!;
-			function applyView(scroll: boolean) {
-				const simple = document.documentElement.classList.contains('simple');
-				if (simple) {
-					for (const img of document.querySelectorAll<HTMLImageElement>('.book-list img[data-src]')) {
-						img.src = img.dataset.src!;
-						img.removeAttribute('data-src');
-					}
-				}
-				shelf.setPaused(simple);
-				// If you'd scrolled down past the toolbar, bring it back to the top of the screen.
-				const toolbarTop = toolbar.getBoundingClientRect().top + window.scrollY;
-				if (scroll && window.scrollY > toolbarTop) window.scrollTo(0, toolbarTop);
-			}
-			window.addEventListener('viewchange', () => applyView(true));
-			applyView(false);
-
-			// --- Sorting and filtering. Every change runs update(): filter the books, sort what's left, then show
-			// that in both views. The list hides the other covers and moves these into order (instant); the 3D
-			// shelf shuffles (animated, unless the list is showing).
-			// The choices go in the address (?sort=author&rating=4…), so a refresh or a shared link keeps them.
-			const sortSelect = document.getElementById('sort') as HTMLSelectElement;
-			const searchInput = document.getElementById('filter-search') as HTMLInputElement;
-			const searchClear = document.getElementById('search-clear')!;
-			const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
-			const decadeSelect = document.getElementById('filter-decade') as HTMLSelectElement;
-			const charts = [...document.querySelectorAll<HTMLElement>('.chart')];
-			const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
-			const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
-			const ratingLabel = document.getElementById('rating-label')!;
-			const ratingTrack = document.getElementById('rating-track')!;
-			const clearButton = document.getElementById('filter-clear')!;
-			const status = document.getElementById('shelf-status')!;
-			const listElement = document.querySelector('.book-list ul')!;
-			const listItems = new Map(
-				[...listElement.querySelectorAll<HTMLElement>(':scope > li')].map((li) => [li.dataset.id!, li]),
-			);
-
-			function update(animate: boolean) {
-				const mode = sortSelect.value as SortMode;
-				const filters: Filters = {
-					search: searchInput.value,
-					year: yearSelect.value,
-					decade: decadeSelect.value,
-					minRating: Number(ratingMin.value),
-					maxRating: Number(ratingMax.value),
-				};
-				const order = sortBooks(filterBooks(books, filters), mode);
-
-				const shown = new Set(order.map((book) => book.id));
-				for (const [id, li] of listItems) li.hidden = !shown.has(id);
-				for (const book of order) listElement.append(listItems.get(book.id)!); // append() moves an existing element
-
-				const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || ratingFiltered(filters));
-
-				// The charts: mark the column of the active year / decade (the others fade). Clicking it again
-				// turns the filter off: its link goes to the page with no filters while it's selected.
-				for (const chart of charts) {
-					const value = chart.dataset.chart === 'year' ? filters.year : filters.decade;
-					let any = false;
-					for (const bar of chart.querySelectorAll<HTMLAnchorElement>('a.bar')) {
-						const selected = bar.dataset.key === value;
-						any ||= selected;
-						bar.classList.toggle('selected', selected);
-						bar.href = selected ? location.pathname : bar.dataset.href!;
-						bar.setAttribute('aria-current', String(selected));
-					}
-					chart.classList.toggle('active', any);
-				}
-				clearButton.hidden = !filtering;
-				searchClear.hidden = !searchInput.value;
-				status.textContent = !order.length
-					? 'No books match.'
-					: filtering
-						? `Showing ${order.length} of ${books.length} books`
-						: `${books.length} books`;
-
-				// Only what differs from the defaults goes in the address.
-				const url = new URL(location.href);
-				const param = (name: string, value: string) =>
-					value ? url.searchParams.set(name, value) : url.searchParams.delete(name);
-				param('sort', mode === 'random' ? '' : mode);
-				param('q', filters.search.trim());
-				param('year', filters.year);
-				param('decade', filters.decade);
-				// "rating=3-5", or "rating=4" when both ends are the same.
-				param(
-					'rating',
-					!ratingFiltered(filters)
-						? ''
-						: filters.minRating === filters.maxRating
-							? String(filters.minRating)
-							: `${filters.minRating}-${filters.maxRating}`,
-				);
-				history.replaceState(history.state, '', url);
-
-				shelf.arrange(order, animate);
-			}
-
-			for (const select of [sortSelect, yearSelect, decadeSelect]) {
-				select.addEventListener('change', () => {
-					if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
-					update(true);
-				});
-			}
-
-			// The rating range. While a handle is dragged ("input"), only the label and the highlighted part of
-			// the track follow it; the books re-sort once it's let go ("change"), not at every step on the way.
-			// The handles can't cross: pushing one past the other moves the other along.
-			function showRatingRange(moved?: HTMLInputElement) {
-				if (Number(ratingMin.value) > Number(ratingMax.value)) {
-					if (moved === ratingMin) ratingMax.value = ratingMin.value;
-					else ratingMin.value = ratingMax.value;
-				}
-				const low = Number(ratingMin.value);
-				const high = Number(ratingMax.value);
-				ratingLabel.textContent =
-					low === 1 && high === 5 ? 'Any rating' : low === high ? `${low}★` : `${low}–${high}★`;
-				// Where the handles sit along the track (0–100%), for the highlight between them (see the CSS).
-				ratingTrack.style.setProperty('--low', `${((low - 1) / 4) * 100}%`);
-				ratingTrack.style.setProperty('--high', `${((high - 1) / 4) * 100}%`);
-				// With both handles at the far right, the lower one would sit on top and could never move back left.
-				ratingMin.style.zIndex = low === 5 ? '2' : '';
-			}
-			for (const handle of [ratingMin, ratingMax]) {
-				handle.addEventListener('input', () => showRatingRange(handle));
-				handle.addEventListener('change', () => update(true));
-			}
-			// The search waits until you pause typing, so the shelf doesn't reshuffle on every letter.
-			let typing: ReturnType<typeof setTimeout>;
-			searchInput.addEventListener('input', () => {
-				searchClear.hidden = !searchInput.value; // the × shows up right away, not after the pause
-				clearTimeout(typing);
-				typing = setTimeout(() => update(true), 400);
-			});
-			searchClear.addEventListener('click', () => {
-				clearTimeout(typing);
-				searchInput.value = '';
-				searchInput.focus(); // ready to type a new search
-				update(true);
-			});
-			clearButton.addEventListener('click', () => {
-				searchInput.value = yearSelect.value = decadeSelect.value = '';
-				ratingMin.value = '1';
-				ratingMax.value = '5';
-				showRatingRange();
-				update(true);
-			});
-
-			// Set every filter from address-style parameters (?q=…&year=…&rating=…). A filter that isn't
-			// mentioned goes back to its default, so this also clears whatever was set before.
-			// A value a menu doesn't offer leaves it blank, so those fall back to the default too.
-			function setFilters(params: URLSearchParams) {
-				searchInput.value = params.get('q') ?? '';
-				yearSelect.value = params.get('year') ?? '';
-				decadeSelect.value = params.get('decade') ?? '';
-				// "rating=3-5" or "rating=4" (range inputs clamp anything outside 1–5 by themselves).
-				const [low, high = low] = (params.get('rating') ?? '1-5').split('-');
-				ratingMin.value = low;
-				ratingMax.value = high;
-				showRatingRange();
-			}
-
-			// Start from the address. Every control is set (to its default when the address doesn't say),
-			// because the browser may have restored other choices from an earlier visit.
-			const params = new URLSearchParams(location.search);
-			sortSelect.value = params.get('sort') ?? 'random';
-			if (!sortSelect.value) sortSelect.value = 'random'; // (an unknown ?sort= leaves the menu empty)
-			setFilters(params);
-			update(false);
-
-			// The stat links at the top ("read in 2026", a rating, an author…): instead of loading the page again,
-			// set the filters from the link's address (clearing the others; the sort stays as it is), glide down
-			// to the shelf, and shuffle once it's in view.
-			for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-filter]')) {
-				link.addEventListener('click', (event) => {
-					event.preventDefault();
-					setFilters(new URL(link.href).searchParams);
-					const target = toolbar.getBoundingClientRect().top + window.scrollY - 16;
-					const scroll = { y: window.scrollY };
-					gsap.to(scroll, {
-						y: target,
-						duration: Math.min(0.8, 0.3 + Math.abs(target - scroll.y) / 3000),
-						ease: 'power2.inOut',
-						onUpdate: () => window.scrollTo(0, scroll.y),
-						onComplete: () => update(true),
-					});
-				});
-			}
-
-			// Testing aid: ?slowmo=0.1 plays every animation at a tenth of its speed (to check the shuffle frame by frame).
-			const slowmo = Number(new URLSearchParams(location.search).get('slowmo'));
-			if (slowmo > 0) gsap.globalTimeline.timeScale(slowmo);
+			// Hide stats, Cool | Simple, sorting, filters, the chart and stat links: see src/scripts/shelfControls.ts.
+			initShelfControls(books, shelf, 'books');
 
 			// Testing aid: /shelves/books?open=<book id> opens that book right away.
 			// It also turns off GSAP's "lag smoothing" (which slows animations when frames are very slow),
@@ -496,200 +242,6 @@ const decadeBars = decadeKeys.map((decade) => ({
 <!-- is:global: Astro normally scopes a page's styles to the elements written in this file. The book
      details are created later by the script, so these styles must apply page-wide to reach them. -->
 <style is:global>
-	/* The shelf section spans the full window width. The stage is a tall box (its height is set by the
-	   script, from the height of the bookcase); the canvas inside it is "sticky": once it reaches the
-	   top of the screen it stays there while you scroll through the rest of the stage, and the script
-	   moves the 3D camera down the bookcase as you go. */
-	.shelf-stage {
-		position: relative;
-	}
-	#scene {
-		position: sticky;
-		top: 0;
-		display: block;
-		width: 100%;
-		height: 100vh;
-		height: 100svh; /* phones: the screen height without the browser's bars, so it doesn't jump */
-		/* Phones: no double-tap zoom on the shelf (two quick taps on books would zoom the whole page in).
-		   Scrolling and two-finger pinch zoom still work. */
-		touch-action: manipulation;
-	}
-	.shelf-toolbar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between; /* Sort by on the left, the count on the right */
-		flex-wrap: wrap; /* on phones the count drops below Sort by when there isn't room */
-		gap: 1rem;
-		max-width: 1000px;
-		margin: 0 auto;
-		padding: 0 1.5rem 1rem;
-	}
-	/* "Sort by [Date read ▾]": a native menu (keyboard and phone friendly), restyled to match the switch. */
-	.sort-control {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		color: var(--muted);
-	}
-	.shelf-section select,
-	.shelf-section input[type='search'],
-	#filter-clear {
-		font: inherit;
-		color: var(--paper);
-		background: var(--oxblood);
-		border: 1px solid var(--oxblood-light);
-		border-radius: 999px;
-		padding: 0.35rem 0.9rem;
-		cursor: pointer;
-	}
-	/* The filter row: wraps onto more lines on narrow screens. */
-	.shelf-filters {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		max-width: 1000px;
-		margin: 0 auto;
-		padding: 0 1.5rem 1.25rem;
-	}
-	/* "Clear filters   Showing 177 of 242 books", at the right end of the toolbar. */
-	.shelf-results {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-	.search-box {
-		position: relative;
-		display: flex;
-		flex: 1 1 14rem;
-		min-width: 0;
-	}
-	.shelf-filters input[type='search'] {
-		cursor: text;
-		flex: 1;
-		min-width: 0;
-		padding-right: 2.2rem; /* room for the × */
-	}
-	/* Hide the browser's own clear button (only some browsers have one); ours works everywhere. */
-	.shelf-filters input[type='search']::-webkit-search-cancel-button {
-		-webkit-appearance: none;
-		appearance: none;
-	}
-	#search-clear {
-		position: absolute;
-		right: 0.4rem;
-		top: 50%;
-		transform: translateY(-50%);
-		width: 1.6rem;
-		height: 1.6rem;
-		padding: 0;
-		border: none;
-		border-radius: 50%;
-		background: transparent;
-		color: var(--muted);
-		font-size: 1.2rem;
-		line-height: 1;
-		cursor: pointer;
-	}
-	#search-clear:hover,
-	#search-clear:focus-visible {
-		color: var(--paper);
-		background: var(--oxblood-light);
-	}
-	#search-clear[hidden] {
-		display: none;
-	}
-	.shelf-filters input[type='search']::placeholder {
-		color: var(--muted);
-	}
-	#filter-clear {
-		background: transparent;
-		color: var(--accent);
-		padding: 0.15rem 0.8rem;
-	}
-	/* The rating range: two native sliders stacked on one track. The sliders themselves ignore the mouse
-	   (pointer-events: none) and only their handles take it, so each handle can be grabbed even though the
-	   two inputs overlap. The track behind is drawn here, with the part between the handles in the accent
-	   colour (--low and --high are set by the script). */
-	.rating-range {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		padding: 0.35rem 0.9rem;
-		border: 1px solid var(--oxblood-light);
-		border-radius: 999px;
-		background: var(--oxblood);
-	}
-	.rating-label {
-		min-width: 5.5em;
-		white-space: nowrap;
-	}
-	.range-track {
-		--low: 0%;
-		--high: 100%;
-		position: relative;
-		width: 7rem;
-		height: 1.2rem;
-		background: linear-gradient(
-				to right,
-				var(--oxblood-light) var(--low),
-				var(--accent) var(--low),
-				var(--accent) var(--high),
-				var(--oxblood-light) var(--high)
-			)
-			center / 100% 4px no-repeat;
-	}
-	.range-track input {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		margin: 0;
-		background: none;
-		appearance: none;
-		-webkit-appearance: none;
-		pointer-events: none;
-	}
-	.range-track input::-webkit-slider-runnable-track {
-		background: none;
-	}
-	.range-track input::-moz-range-track {
-		background: none;
-	}
-	.range-track input::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		appearance: none;
-		width: 1rem;
-		height: 1rem;
-		border-radius: 50%;
-		background: var(--paper);
-		border: 2px solid var(--accent);
-		cursor: pointer;
-		pointer-events: auto;
-	}
-	.range-track input::-moz-range-thumb {
-		width: 1rem;
-		height: 1rem;
-		border-radius: 50%;
-		background: var(--paper);
-		border: 2px solid var(--accent);
-		cursor: pointer;
-		pointer-events: auto;
-	}
-	.range-track input:focus-visible::-webkit-slider-thumb {
-		outline: 2px solid var(--paper);
-		outline-offset: 2px;
-	}
-	.range-track input:focus-visible::-moz-range-thumb {
-		outline: 2px solid var(--paper);
-		outline-offset: 2px;
-	}
-	.shelf-status {
-		margin: 0;
-		color: var(--muted);
-	}
-	.book-list li[hidden] {
-		display: none;
-	}
 	/* The details laid over an open book's two pages. The script sets its position and size every
 	   frame to match the 3D spread, and its font size so the text scales with the book. */
 	#book-panel {
@@ -863,100 +415,10 @@ const decadeBars = decadeKeys.map((decade) => ({
 	#book-close[hidden] {
 		display: none;
 	}
-	/* The same books as a plain list of links: read by screen readers and search engines,
-	   and shown if JavaScript is off. Hidden visually otherwise. */
-	.book-list {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-	/* Simple view: the 3D shelf goes away and the grid of covers shows instead. */
-	html.simple .shelf-stage {
-		display: none;
-	}
-	html.simple .book-list {
-		position: static;
-		width: auto;
-		height: auto;
-		overflow: visible;
-		clip-path: none;
-		max-width: 1000px;
-		margin: 0 auto;
-		padding: 0 1.5rem 4rem;
-	}
-	.book-list ul {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-		gap: 1.5rem 1rem;
-	}
-	.book-list a {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		color: inherit;
-		text-decoration: none;
-	}
-	.book-list img,
-	.no-cover {
-		width: 100%;
-		height: auto;
-		aspect-ratio: 2 / 3;
-		object-fit: cover;
-		border-radius: 2px;
-		box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
-	}
-	.no-cover {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		box-sizing: border-box;
-		padding: 0.5rem;
-		text-align: center;
-		font-weight: bold;
-		font-size: 0.9rem;
-	}
-	.list-title {
-		font-size: 0.85rem;
-		line-height: 1.2;
-	}
-	.list-author {
-		font-size: 0.75rem;
-		color: var(--muted);
-	}
-	.book-list a:hover .list-title {
-		text-decoration: underline;
-	}
 </style>
 
 <style>
-	/* Scoped: the stats at the top. Colors come from the layout's theme variables. */
-	section {
-		margin-bottom: 3rem;
-	}
-	.section-heading {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	/* The stat cards: as many per row as fit, each at least 200px wide (4 per row on a laptop, 1 on a phone). */
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		gap: 1rem;
-	}
-	.coming-soon {
-		background: var(--oxblood);
-		border: 1px solid var(--oxblood-light);
-		border-radius: 6px;
-		padding: 1rem 1.25rem;
-	}
+	/* Scoped, books only (the shared parts are in src/styles/shelf-page.css). */
 	/* COOL VIEW ONLY (":global(html:not(.simple))" = whenever Simple isn't switched on).
 	   The stat cards and the two lists are leather-bound books, seen from the front and a little from
 	   above and to the right: the card is the front cover, with the spine down its left side. Behind it,
@@ -1041,119 +503,5 @@ const decadeBars = decadeKeys.map((decade) => ({
 			repeating-linear-gradient(to bottom, #eadcc4 0 1px, #c9b595 1px 2px) top / 100% var(--depth) no-repeat,
 			linear-gradient(rgb(40 25 10 / 0.28), rgb(40 25 10 / 0.28)),
 			repeating-linear-gradient(to right, #eadcc4 0 1px, #c9b595 1px 2px);
-	}
-	.stat {
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		gap: 0.4rem;
-	}
-	.stat-number {
-		font-size: 2.2rem;
-		line-height: 1;
-	}
-	/* Stat cards that are links: the whole card is clickable; it lights up on hover or keyboard focus. */
-	.stat-link {
-		color: inherit;
-		text-decoration: none;
-		transition: border-color 0.15s;
-	}
-	.stat-link:hover,
-	.stat-link:focus-visible {
-		border-color: var(--accent);
-	}
-	.stat-link:hover .stat-label,
-	.stat-link:focus-visible .stat-label {
-		color: var(--accent);
-	}
-	.stat-title {
-		font-size: 1.1rem;
-		line-height: 1.25;
-		color: var(--paper);
-	}
-	.stat-label {
-		color: var(--muted);
-		font-size: 0.9rem;
-	}
-
-	.charts {
-		margin: 1.5rem 0;
-	}
-
-	/* Hide stats: the whole stats section goes, and the shelf moves up. */
-	:global(html.stats-hidden) #stats-section {
-		display: none;
-	}
-	/* A secondary control, so oxblood like the filters. */
-	.stats-toggle {
-		flex-shrink: 0;
-		padding: 0.35rem 0.9rem;
-		border: 1px solid var(--oxblood-light);
-		border-radius: 999px;
-		background: var(--oxblood);
-		color: var(--paper);
-		font: inherit;
-		font-size: 0.9rem;
-		cursor: pointer;
-	}
-	.stats-toggle:hover {
-		border-color: var(--accent);
-	}
-	@media (max-width: 500px) {
-		.stats-toggle {
-			margin-left: auto; /* stays at the right if it has to drop below the tabs */
-			padding: 0.3rem 0.7rem;
-			font-size: 0.8rem;
-		}
-	}
-	.chart-note {
-		display: inline-block;
-		margin-top: 0.6rem;
-		font-size: 0.8rem;
-		color: var(--muted);
-	}
-
-	/* Ratings and authors, side by side (stacked on narrow screens). */
-	.lists {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 1rem;
-	}
-	.list-card h3 {
-		margin: 0 0 0.5rem;
-		font-size: 1rem;
-		color: var(--muted);
-		font-weight: normal;
-	}
-	.list-card ul {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.list-card li {
-		display: flex;
-		justify-content: space-between;
-		padding: 0.3rem 0;
-		border-bottom: 1px dotted rgb(244 230 212 / 0.22);
-	}
-	.list-card li:last-child {
-		border-bottom: none;
-	}
-	/* Each row is a link to that filter: the whole row is clickable. */
-	.list-card li > a {
-		flex: 1;
-		display: flex;
-		justify-content: space-between;
-		color: inherit;
-		text-decoration: none;
-	}
-	.list-card li > a:hover,
-	.list-card li > a:focus-visible {
-		color: var(--accent);
-	}
-
-	.coming-soon {
-		color: var(--muted);
-		font-style: italic;
 	}
 </style>

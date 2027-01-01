@@ -1,0 +1,61 @@
+---
+// The sort menu, the count and Clear, and the filter row, above a shelves page's 3D scene. Shared by Books
+// and Movies; src/scripts/shelfControls.ts makes them work (it finds them by these ids).
+import type { SortMode } from '../lib/shelfOrder';
+import { OLD_BEFORE } from '../lib/shelfOrder';
+
+interface Props {
+	sortModes: { value: SortMode; label: string }[];
+	noun: string; // "books", "movies"
+	searchPlaceholder: string; // "Search title or author"
+	years: string[]; // the Year menu's choices, newest first
+	undated: boolean; // offer "No date"
+	yearVerb: string; // "Read", "Watched": "Read in 2025"
+	decades: { key: string; label: string; count: number }[]; // the decade chart's bars
+	decadeVerb: string; // "Published", "Released"
+}
+const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, decadeVerb } = Astro.props;
+---
+
+<div class="shelf-toolbar">
+	<label class="sort-control">
+		Sort by
+		<select id="sort" autocomplete="off">
+			{sortModes.map(({ value, label }) => <option value={value}>{label}</option>)}
+		</select>
+	</label>
+	<!-- The count, and Clear, at the right end. Clear comes first so that appearing doesn't move the
+	     count, and nothing here can push the filters around as the count's text changes length. -->
+	<div class="shelf-results">
+		<button id="filter-clear" type="button" hidden>Clear filters</button>
+		<!-- aria-live: screen readers announce the new count when it changes. -->
+		<p id="shelf-status" class="shelf-status" aria-live="polite"></p>
+	</div>
+</div>
+<!-- Filters: each narrows the items down further (they combine). An empty choice means "all". -->
+<div class="shelf-filters" role="search" aria-label={`Filter the ${noun}`}>
+	<!-- The × inside the box clears just the search (shown only while there's text in it). -->
+	<div class="search-box">
+		<input id="filter-search" type="search" placeholder={searchPlaceholder} aria-label={searchPlaceholder} autocomplete="off" />
+		<button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+	</div>
+	<select id="filter-year" aria-label={`Year ${yearVerb.toLowerCase()}`} autocomplete="off">
+		<option value="">Any year</option>
+		{years.map((year) => <option value={year}>{yearVerb} in {year}</option>)}
+		{undated && <option value="none">No date</option>}
+	</select>
+	<select id="filter-decade" aria-label={`Decade ${decadeVerb.toLowerCase()}`} autocomplete="off">
+		<option value="">Any decade</option>
+		{decades.filter((bar) => bar.count).reverse().map((bar) => (
+			<option value={bar.key}>{bar.key === 'old' ? `${decadeVerb} before ${OLD_BEFORE}` : `${decadeVerb} ${bar.label}`}</option>
+		))}
+	</select>
+	<!-- Rating range: two sliders laid on top of each other make one track with two handles. -->
+	<div class="rating-range" role="group" aria-labelledby="rating-label">
+		<span id="rating-label" class="rating-label">Any rating</span>
+		<div class="range-track" id="rating-track">
+			<input id="rating-min" type="range" min="1" max="5" step="1" value="1" aria-label="Lowest rating, in stars" autocomplete="off" />
+			<input id="rating-max" type="range" min="1" max="5" step="1" value="5" aria-label="Highest rating, in stars" autocomplete="off" />
+		</div>
+	</div>
+</div>
