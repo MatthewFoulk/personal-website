@@ -334,7 +334,12 @@ export function createVideoWall(
 	key.castShadow = true;
 	key.shadow.mapSize.set(2048, 2048);
 	Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 30 });
-	key.shadow.bias = -0.0005;
+	// The light sits about 12 units from what it lights: a shadow camera reaching only that far keeps its depth
+	// precise. (The default reaches 500 units, and the bias below is a share of that reach: it pushed every shadow
+	// about 0.25 units away from the thing casting it, leaving a gap under each one.)
+	key.shadow.camera.near = 1;
+	key.shadow.camera.far = 30;
+	key.shadow.bias = -0.0003; // about 0.01 units: just enough to stop surfaces shadowing themselves in stripes
 	key.shadow.radius = 4;
 	scene.add(key, key.target);
 

@@ -295,8 +295,13 @@ export function createBookshelf(
 	key.shadow.camera.right = 8;
 	key.shadow.camera.top = 7;
 	key.shadow.camera.bottom = -7;
-	key.shadow.bias = -0.0005;
-	key.shadow.normalBias = 0.02;
+	// The light sits about 12 units from what it lights: a shadow camera reaching only that far keeps its depth
+	// precise. (The default reaches 500 units, and the bias below is a share of that reach: it pushed every shadow
+	// about 0.25 units away from the thing casting it, leaving a gap under each one.)
+	key.shadow.camera.near = 1;
+	key.shadow.camera.far = 30;
+	key.shadow.bias = -0.0003; // about 0.01 units: just enough to stop surfaces shadowing themselves in stripes
+	key.shadow.normalBias = 0.01;
 	scene.add(key, key.target);
 
 	// --- Lay books out in rows. Not every shelf is packed: each row gets its own fill and gap style,
