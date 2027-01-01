@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+
+// This one file makes a page for EVERY movie (the same setup as the book pages, src/pages/shelves/books/[id].astro).
+// getStaticPaths tells Astro which URLs to build: one per movie, using the file name as the id.
+// e.g. src/content/movies/interstellar.md -> /shelves/movies/interstellar
+export async function getStaticPaths() {
+	const movies = await getCollection('movies');
+	return movies.map((movie) => ({
+		params: { id: movie.id },
+		props: { movie },
+	}));
+}
+
+const { movie } = Astro.props;
+// render() turns the Markdown body (everything below the frontmatter) into HTML: my review, if I wrote one.
+const { Content } = await render(movie);
+
+const formatDate = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'UTC' });
+const watched = movie.data.watched;
+---
+
+<BaseLayout title={movie.data.title}>
+	<p><a href="/shelves/movies">← Back to shelves</a></p>
+
+	{movie.data.poster && <img src={movie.data.poster} alt={`Poster for ${movie.data.title}`} width="200" />}
+	<h1>{movie.data.title}</h1>
+	<p>{movie.data.released}{movie.data.director && ` · directed by ${movie.data.director}`}</p>
+
+	<ul>
+		{movie.data.runtime && <li>Runtime: {movie.data.runtime} min</li>}
+		{movie.data.genres.length > 0 && <li>Genres: {movie.data.genres.join(', ')}</li>}
+		{watched.length > 0 && <li>Watched: {watched.map(formatDate).join(', ')}</li>}
+		{movie.data.rating && <li>Rating: {movie.data.rating}/5</li>}
+		{movie.data.publicRating && <li>TMDB rating: {movie.data.publicRating}/10</li>}
+		{movie.data.favorite && <li>One of my favorites</li>}
+	</ul>
+
+	{movie.data.summary &&
+		<section>
+			<h2>Summary</h2>
+			<p>{movie.data.summary}</p>
+		</section>
+	}
+
+	<Content />
+
+	{movie.data.letterboxd && <p><a href={movie.data.letterboxd}>On Letterboxd</a></p>}
+</BaseLayout>

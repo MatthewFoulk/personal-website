@@ -1,0 +1,27 @@
+---
+// One page per piece of writing (the same setup as the book and movie pages).
+// e.g. src/content/writing/how-ai-learns.md -> /writing/how-ai-learns
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+
+export async function getStaticPaths() {
+	const writings = await getCollection('writing');
+	return writings.map((piece) => ({
+		params: { id: piece.id },
+		props: { piece },
+	}));
+}
+
+const { piece } = Astro.props;
+const { Content } = await render(piece);
+const formatDate = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<BaseLayout title={piece.data.title}>
+	<p><a href="/writing">← All writing</a></p>
+	<article>
+		<h1>{piece.data.title}</h1>
+		<p><small>{formatDate(piece.data.date)}</small></p>
+		<Content />
+	</article>
+</BaseLayout>

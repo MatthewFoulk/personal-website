@@ -177,12 +177,12 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 			</div>
 
 			<!-- The list view: a grid of posters (hidden visually while the 3D wall shows; screen readers still
-			     get it). Each links to the movie on Letterboxd for now. -->
+			     get it). Each links to the movie's own page. -->
 			<nav class="shelf-list" aria-label="Movies">
 				<ul>
 					{shelfMovies.map((movie) => (
 						<li data-id={movie.id}>
-							<a href={movie.letterboxd ?? '#'}>
+							<a href={`/shelves/movies/${movie.id}`}>
 								{movie.poster ? (
 									<img data-src={movie.poster} alt="" width="200" height="300" loading="lazy" />
 								) : (

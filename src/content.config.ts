@@ -52,4 +52,15 @@ const movies = defineCollection({
 	}),
 });
 
-export const collections = { books, movies };
+// Each piece of writing is one Markdown file in src/content/writing/. To add one: make a new .md file there with
+// this frontmatter at the top, then write below it. The file name becomes its address (/writing/<file name>).
+const writing = defineCollection({
+	loader: glob({ pattern: '**/*.md', base: './src/content/writing' }),
+	schema: z.object({
+		title: z.string(),
+		date: z.coerce.date(), // when it was published, e.g. 2026-12-31
+		description: z.string().optional(), // one line, shown in the list of writings
+	}),
+});
+
+export const collections = { books, movies, writing };

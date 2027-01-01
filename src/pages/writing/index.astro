@@ -1,0 +1,20 @@
+---
+// The list of everything I've written, newest first. Each piece is a Markdown file in src/content/writing/.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const writings = (await getCollection('writing')).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const formatDate = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<BaseLayout title="Writing">
+	<h1>Writing</h1>
+	<ul>
+		{writings.map((piece) => (
+			<li>
+				<a href={`/writing/${piece.id}`}>{piece.data.title}</a> <small>({formatDate(piece.data.date)})</small>
+				{piece.data.description && <p>{piece.data.description}</p>}
+			</li>
+		))}
+	</ul>
+</BaseLayout>
