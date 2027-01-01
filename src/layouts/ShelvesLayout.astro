@@ -5,11 +5,12 @@ import Footer from '../components/Footer.astro';
 // A page uses it like this, and its own content appears where <slot /> is:
 //   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
 // Pages that have both a cool view and a simple view add viewToggle, which shows the Cool | Simple switch.
-// theme picks the colors: "books" (oxblood leather, the default) or "movies" (video-rental blue and yellow).
+// theme picks the colors: "books" (oxblood leather, the default), "movies" (video-rental blue and yellow) or
+// "games" (deep purple with orange, around a black-brown cube shelf).
 interface Props {
 	title: string;
 	viewToggle?: boolean;
-	theme?: 'books' | 'movies';
+	theme?: 'books' | 'movies' | 'games';
 }
 const { title, viewToggle = false, theme = 'books' } = Astro.props;
 
@@ -65,6 +66,20 @@ const path = Astro.url.pathname;
 				--tab-dim: rgb(255 255 255 / 0.45);
 				--font: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 				--heading-font: 'Arial Black', 'Arial Bold', Impact, system-ui, sans-serif;
+			}
+			/* The games theme: a deep purple room (in the spirit of BoardGameGeek's purple), warm orange accents,
+			   and a black-brown Kallax-style cube shelf. Mockup D on the Games mockups canvas. */
+			html[data-theme='games'] {
+				--bg: #2e2650;
+				--control: #3b3266;
+				--control-line: #5d5392;
+				--text: #f4f0ff;
+				--muted: #cfc6ec;
+				--accent: #ff9f43;
+				--ink: #2a1605; /* text on orange */
+				--tab-dim: #aea5d6;
+				--font: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+				--heading-font: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 			}
 			body {
 				margin: 0;

@@ -52,6 +52,28 @@ const movies = defineCollection({
 	}),
 });
 
+// Each board game is one Markdown file in src/content/games/, made by scripts/import-bgg.js from a BoardGameGeek
+// collection export. The body of the file is my notes on the game, if I wrote any.
+const games = defineCollection({
+	loader: glob({ pattern: '**/*.md', base: './src/content/games' }),
+	schema: z.object({
+		title: z.string(),
+		bggId: z.number().int(), // the game on BoardGameGeek: boardgamegeek.com/boardgame/<bggId>
+		published: z.number().int().optional(), // the year it came out
+		rating: z.number().min(0.5).max(5).optional(), // mine, in half stars (my BGG rating out of 10, halved)
+		owned: z.boolean().optional(), // I own a copy
+		weight: z.number().min(1).max(5).optional(), // complexity, BGG's average vote: 1 light to 5 heavy
+		minPlayers: z.number().int().optional(),
+		maxPlayers: z.number().int().optional(),
+		bestPlayers: z.array(z.number().int()).default([]), // the player counts BGG voters call best
+		minTime: z.number().int().optional(), // play time in minutes
+		maxTime: z.number().int().optional(),
+		publicRating: z.number().min(0).max(10).optional(), // the BGG average, out of 10
+		// Every time I played it, oldest first, with how many people played. (From BGG's plays, once logged.)
+		plays: z.array(z.object({ date: z.coerce.date(), players: z.number().int().optional() })).default([]),
+	}),
+});
+
 // Each piece of writing is one Markdown file in src/content/writing/. To add one: make a new .md file there with
 // this frontmatter at the top, then write below it. The file name becomes its address (/writing/<file name>).
 const writing = defineCollection({
@@ -63,4 +85,4 @@ const writing = defineCollection({
 	}),
 });
 
-export const collections = { books, movies, writing };
+export const collections = { books, movies, games, writing };
