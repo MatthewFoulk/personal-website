@@ -20,6 +20,10 @@
 // genres, summary and public rating. The movie is found by its TMDB id from the RSS feed when there is one,
 // otherwise by searching the title and year.
 //
+// TV: Letterboxd also lists some TV (miniseries, specials). Those are left out for now: a title with no
+// matching movie on TMDB but a matching TV show is skipped and written to data/letterboxd-tv.txt, for a future
+// TV shelf. Movies TMDB files under "TV Movie" are kept (they're movies), but flagged in the output.
+//
 // Re-running (after a new export): new movies get new files. For movies that already have a file, only what
 // Letterboxd owns is updated (my rating, dates watched, like, favorite, and the review if the body is empty);
 // anything else edited by hand is left alone.
@@ -116,14 +120,22 @@ const normalize = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/g
 
 // The TMDB id: from the RSS feed, or a search by title and year (a result counts if its title matches and
 // it came out that year, give or take one: release dates differ by country).
+// Returns { id, exact }: exact is false when only the year matched (worth a look in the dry run).
 async function tmdbIdOf(movie) {
-    if (movie.tmdbId) return movie.tmdbId;
+    if (movie.tmdbId) return { id: movie.tmdbId, exact: true };
     const data = await tmdb(`/search/movie?query=${encodeURIComponent(movie.title)}&year=${movie.year}`);
     const yearOf = (r) => Number(r.release_date?.slice(0, 4));
-    const result =
-        data?.results?.find((r) => normalize(r.title) === normalize(movie.title) && Math.abs(yearOf(r) - movie.year) <= 1) ??
-        data?.results?.find((r) => Math.abs(yearOf(r) - movie.year) <= 1);
-    return result?.id ?? null;
+    const exact = data?.results?.find((r) => normalize(r.title) === normalize(movie.title) && Math.abs(yearOf(r) - movie.year) <= 1);
+    if (exact) return { id: exact.id, exact: true };
+    const close = data?.results?.find((r) => Math.abs(yearOf(r) - movie.year) <= 1);
+    return { id: close?.id ?? null, exact: false };
+}
+
+// Is it a TV show? A TMDB TV show with the same name that started that year (give or take one).
+async function tvShowOf(movie) {
+    const data = await tmdb(`/search/tv?query=${encodeURIComponent(movie.title)}&first_air_date_year=${movie.year}`);
+    const yearOf = (r) => Number(r.first_air_date?.slice(0, 4));
+    return data?.results?.find((r) => normalize(r.name) === normalize(movie.title) && Math.abs(yearOf(r) - movie.year) <= 1) ?? null;
 }
 
 // Download the poster and save it as a JPG at most 750px tall.
@@ -163,7 +175,8 @@ if (shouldWrite) {
     mkdirSync(postersDir, { recursive: true });
 }
 const usedSlugs = new Set();
-const counts = { new: 0, updated: 0, unchanged: 0, notFound: 0 };
+const counts = { new: 0, updated: 0, unchanged: 0, notFound: 0, tv: 0 };
+const tvShows = [];
 
 for (const movie of [...movies.values()].sort((a, b) => a.title.localeCompare(b.title))) {
     // Two movies with the same title (a remake): the later one gets its year added, "dune-2021".
@@ -187,7 +200,14 @@ for (const movie of [...movies.values()].sort((a, b) => a.title.localeCompare(b.
         continue;
     }
 
-    const id = await tmdbIdOf(movie);
+    const { id, exact } = await tmdbIdOf(movie);
+    // No exact movie match, but an exact TV show: leave it out (see the top of the file).
+    if (!exact && (await tvShowOf(movie))) {
+        counts.tv++;
+        tvShows.push(`${movie.title} (${movie.year})  ${movie.letterboxd}`);
+        console.log(`${movie.title} (${movie.year}): TV SHOW, skipped`);
+        continue;
+    }
     const details = id ? await tmdb(`/movie/${id}?append_to_response=credits`) : null;
     if (!details) {
         counts.notFound++;
@@ -218,10 +238,12 @@ for (const movie of [...movies.values()].sort((a, b) => a.title.localeCompare(b.
         writeFileSync(path, fileText);
     }
     counts.new++;
-    console.log(`${movie.title} (${fields.released}, ${fields.director ?? 'director ?'}, ${fields.runtime ?? '?'} min, ${fields.genres.join('/')}, TMDB ${fields.publicRating ?? '–'}): new (${mine})`);
+    const flags = `${exact ? '' : ` [CHECK: matched TMDB "${details.title}"]`}${fields.genres.includes('TV Movie') ? ' [TV Movie]' : ''}`;
+    console.log(`${movie.title} (${fields.released}, ${fields.director ?? 'director ?'}, ${fields.runtime ?? '?'} min, ${fields.genres.join('/')}, TMDB ${fields.publicRating ?? '–'}): new (${mine})${flags}`);
 }
 
+if (shouldWrite && tvShows.length) writeFileSync('data/letterboxd-tv.txt', tvShows.join('\n') + '\n');
 console.log(
-    `\n${shouldWrite ? 'Done' : 'Would do'}: ${counts.new} new, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.notFound} not found on TMDB.`,
+    `\n${shouldWrite ? 'Done' : 'Would do'}: ${counts.new} new, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.tv} TV shows skipped, ${counts.notFound} not found on TMDB.`,
 );
 if (!shouldWrite) console.log('Dry run only. Add --write to write the files and download the posters.');

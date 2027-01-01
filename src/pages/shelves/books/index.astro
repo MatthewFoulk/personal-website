@@ -207,6 +207,7 @@ const decadeBars = decadeBarsFor(unsorted.map((book) => book.published), 'Publis
 			import gsap from 'gsap';
 			import { createBookshelf, type ShelfBook } from '../../../scripts/bookshelf3d';
 			import { initShelfControls } from '../../../scripts/shelfControls';
+			import { groupOf } from '../../../lib/shelfOrder';
 
 			const books: ShelfBook[] = JSON.parse(document.getElementById('book-data')!.textContent!);
 			const shelf = createBookshelf(
@@ -219,7 +220,7 @@ const decadeBars = decadeBarsFor(unsorted.map((book) => book.published), 'Publis
 				books,
 			);
 			// Hide stats, Cool | Simple, sorting, filters, the chart and stat links: see src/scripts/shelfControls.ts.
-			initShelfControls(books, shelf, 'books');
+			initShelfControls(books, shelf, 'books', groupOf); // groupOf: the list view's headings (stars, years…)
 
 			// Testing aid: /shelves/books?open=<book id> opens that book right away.
 			// It also turns off GSAP's "lag smoothing" (which slows animations when frames are very slow),

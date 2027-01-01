@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="480" height="360" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14">
+	<!-- A dogleg-right disc golf hole seen from above: the tee at the bottom left, the basket at the top right,
+	     a block of trees in the corner. Red: hole length measured along the fairway. Grey dashes: as the crow flies. -->
+	<rect width="480" height="360" fill="#e4eedb"/>
+	<!-- Rough: trees everywhere off the fairway -->
+	<g fill="#5f8f4e">
+		<circle cx="30" cy="40" r="20"/><circle cx="60" cy="90" r="18"/><circle cx="28" cy="150" r="22"/><circle cx="40" cy="230" r="19"/>
+		<circle cx="160" cy="120" r="20"/><circle cx="200" cy="150" r="24"/><circle cx="250" cy="130" r="21"/><circle cx="300" cy="160" r="23"/>
+		<circle cx="180" cy="200" r="22"/><circle cx="235" cy="205" r="20"/><circle cx="290" cy="220" r="24"/><circle cx="350" cy="190" r="20"/>
+		<circle cx="200" cy="260" r="21"/><circle cx="260" cy="275" r="23"/><circle cx="330" cy="260" r="20"/><circle cx="400" cy="240" r="22"/>
+		<circle cx="220" cy="320" r="20"/><circle cx="300" cy="325" r="22"/><circle cx="380" cy="310" r="21"/><circle cx="440" cy="290" r="19"/>
+		<circle cx="420" cy="180" r="18"/><circle cx="160" cy="20" r="14"/><circle cx="300" cy="18" r="15"/><circle cx="455" cy="120" r="16"/>
+	</g>
+	<!-- The fairway: up from the tee, then right to the basket -->
+	<path d="M110 340 L110 70 L420 70" fill="none" stroke="#c7e0b0" stroke-width="64" stroke-linejoin="round"/>
+	<!-- As the crow flies (straight over the trees) -->
+	<line x1="110" y1="318" x2="412" y2="76" stroke="#7a7a7a" stroke-width="3" stroke-dasharray="8 7"/>
+	<text x="314" y="134" fill="#333" font-size="13" transform="rotate(-38.7 314 134)">as the crow flies</text>
+	<!-- Along the fairway (how the PDGA says to measure) -->
+	<path d="M110 318 L110 70 L405 70" fill="none" stroke="#d9342b" stroke-width="4" stroke-linejoin="round"/>
+	<text x="250" y="94" text-anchor="middle" fill="#b3261e" font-weight="700">along the fairway</text>
+	<!-- Tee pad and basket -->
+	<rect x="94" y="318" width="32" height="26" rx="3" fill="#8c8c8c"/>
+	<text x="110" y="336" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">TEE</text>
+	<circle cx="420" cy="70" r="12" fill="#f2f2f2" stroke="#333" stroke-width="3"/>
+	<circle cx="420" cy="70" r="4" fill="#333"/>
+	<text x="420" y="44" text-anchor="middle" fill="#222" font-weight="700">Basket</text>
+</svg>

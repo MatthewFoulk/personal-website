@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { hashOf } from '../lib/spines';
 import { createBookOpener, preloadCover, type BookMeshData } from './openBook';
+import { groupOf, type SortMode } from '../lib/shelfOrder';
 
 // Repeatable "random" numbers between 0 and 1: the same seed always gives the same sequence,
 // so the shelf looks identical on every visit.
@@ -49,6 +50,9 @@ const NARROW_SHELF = 3.8; // on phones: about a third as wide, so the books (and
 const NARROW_BELOW = 700; // px of window width
 const ROW_HEIGHT = 2.9; // floor-to-floor height of one shelf
 const BOARD = 0.14; // shelf board thickness
+// Each board has a taller strip of wood along its front edge (a rail), hanging a little below the board,
+// so a brass plate on it is big enough to read. The tallest books (2.55) still clear it.
+const RAIL = 0.34;
 const SIDE = 0.3; // side panel thickness
 const CASE_DEPTH = 1.9;
 const BOOK_GAP = 0.025; // space between books
@@ -196,6 +200,55 @@ function drawWood(base: string, grain: string, size = 512, seed = 7) {
 		ctx.stroke();
 	}
 	ctx.globalAlpha = 1;
+	return canvas;
+}
+
+// A brass plate for the front of a shelf, engraved with a group's name ("★★★★½", "2023", "1990s", "A").
+// Sized to its text. Returns the canvas; its width ÷ height gives the plate's shape.
+const PLATE_FONT = 'bold 64px Georgia, "Times New Roman", serif';
+function drawPlate(text: string) {
+	const height = 96;
+	const measure = document.createElement('canvas').getContext('2d')!;
+	measure.font = PLATE_FONT;
+	const width = Math.ceil(measure.measureText(text).width + 70);
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const ctx = canvas.getContext('2d')!;
+	// Brushed brass: a warm gradient, lighter across the middle, with fine horizontal streaks.
+	const brass = ctx.createLinearGradient(0, 0, 0, height);
+	brass.addColorStop(0, '#8a6a2c');
+	brass.addColorStop(0.35, '#e0c077');
+	brass.addColorStop(0.55, '#c9a35a');
+	brass.addColorStop(1, '#6e5220');
+	ctx.fillStyle = brass;
+	ctx.beginPath();
+	ctx.roundRect(0, 0, width, height, 10);
+	ctx.fill();
+	for (let y = 4; y < height - 4; y += 3) {
+		ctx.fillStyle = `rgb(255 240 200 / ${0.05 + ((y * 37) % 7) / 100})`;
+		ctx.fillRect(6, y, width - 12, 1);
+	}
+	// A bevelled edge, and a screw at each end.
+	ctx.strokeStyle = 'rgb(60 40 10 / 0.6)';
+	ctx.lineWidth = 4;
+	ctx.beginPath();
+	ctx.roundRect(4, 4, width - 8, height - 8, 8);
+	ctx.stroke();
+	for (const x of [18, width - 18]) {
+		ctx.beginPath();
+		ctx.arc(x, height / 2, 6, 0, Math.PI * 2);
+		ctx.fillStyle = '#5a4218';
+		ctx.fill();
+	}
+	// Engraved letters: dark, with a light edge below them.
+	ctx.font = PLATE_FONT;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillStyle = 'rgb(255 235 180 / 0.55)';
+	ctx.fillText(text, width / 2, height / 2 + 5);
+	ctx.fillStyle = '#2e1f08';
+	ctx.fillText(text, width / 2, height / 2 + 3);
 	return canvas;
 }
 
@@ -392,6 +445,9 @@ export function createBookshelf(
 	};
 	// Build (or rebuild) the bookcase for a number of shelves. The old boards and panels are removed first.
 	const caseParts: THREE.Mesh[] = [];
+	// The middle of the rail along the top of shelf `row` (its top lines up with the top of the wood above).
+	const railMiddle = (row: number) =>
+		row === 0 ? caseTop + BOARD * 1.5 - RAIL / 2 : caseTop - row * ROW_HEIGHT - RAIL / 2;
 	function buildCase(rows: number) {
 		for (const part of caseParts) {
 			scene.remove(part);
@@ -407,11 +463,68 @@ export function createBookshelf(
 			addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, left - SIDE / 2, caseTop - caseHeight / 2, 0, sideWood), // left side
 			addBox(SIDE, caseHeight + BOARD, CASE_DEPTH, -left + SIDE / 2, caseTop - caseHeight / 2, 0, sideWood), // right side
 			addBox(outerWidth, BOARD * 1.5, CASE_DEPTH, 0, caseTop + BOARD * 0.75, 0, wood), // top
+			addBox(SHELF_WIDTH, RAIL, 0.05, 0, railMiddle(0), CASE_DEPTH / 2 - 0.025, wood), // rail under the top
 		);
 		for (let r = 0; r < rows; r++) {
 			const boardY = caseTop - (r + 1) * ROW_HEIGHT; // board under row r
 			caseParts.push(addBox(SHELF_WIDTH, BOARD, CASE_DEPTH, 0, boardY - BOARD / 2, 0, wood));
+			caseParts.push(addBox(SHELF_WIDTH, RAIL, 0.05, 0, railMiddle(r + 1), CASE_DEPTH / 2 - 0.025, wood));
 		}
+	}
+
+	// --- Brass plates, on the rail along the top of a shelf, naming the groups that start on it under the
+	// current sort (see groupOf() in src/lib/shelfOrder.ts): "★★★★★", "2023", or "A – C" when several start
+	// there. Each group is named once, on the shelf where it begins (like the signs on the movie wall), so a
+	// shelf that only carries on the group above has no plate. Random has no groups, so no plates.
+	// A plate fits inside the rail: no taller than it, no wider than the shelf.
+	const PLATE_H = RAIL * 0.86;
+	const plateMaterial = (canvas: HTMLCanvasElement) =>
+		new THREE.MeshStandardMaterial({ map: canvasTexture(canvas, renderer), roughness: 0.35, metalness: 0.35 });
+	const plates = new THREE.Group();
+	scene.add(plates);
+	// What the plate on each shelf says ('' for no plate).
+	function plateTexts(rows: ShelfBook[][], mode: SortMode) {
+		let previous = ''; // the group the last shelf ended on
+		return rows.map((books) => {
+			const groups: string[] = [];
+			for (const book of books ?? []) {
+				const group = groupOf(book, mode);
+				if (group && group !== groups.at(-1)) groups.push(group);
+			}
+			if (groups[0] === previous) groups.shift(); // carried on from the shelf above
+			if (books?.length) previous = groupOf(books.at(-1)!, mode);
+			if (!groups.length) return '';
+			return groups.length === 1 ? groups[0] : `${groups[0]} – ${groups.at(-1)}`;
+		});
+	}
+	function buildPlates(placed: Placed[], mode: SortMode, pop: boolean) {
+		for (const plate of [...plates.children] as THREE.Mesh[]) {
+			plates.remove(plate);
+			plate.geometry.dispose();
+			const material = plate.material as THREE.MeshStandardMaterial;
+			material.map?.dispose();
+			material.dispose();
+		}
+		if (mode === 'random') return;
+		// The books on each shelf, in order.
+		const rows: ShelfBook[][] = [];
+		for (const p of [...placed].sort((a, b) => a.row - b.row || a.x - b.x)) (rows[p.row] ??= []).push(p.book);
+		plateTexts(rows, mode).forEach((text, row) => {
+			if (!text) return;
+			const canvas = drawPlate(text);
+			let width = (PLATE_H * canvas.width) / canvas.height;
+			let height = PLATE_H;
+			const most = SHELF_WIDTH - 0.2;
+			if (width > most) {
+				// Too long for the shelf: shrink the whole plate (letters too) to fit.
+				height *= most / width;
+				width = most;
+			}
+			const plate = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.01), plateMaterial(canvas));
+			plate.position.set(0, railMiddle(row), CASE_DEPTH / 2 + 0.006);
+			plates.add(plate);
+			if (pop) gsap.from(plate.scale, { x: 0.01, y: 0.01, duration: 0.35, delay: row * 0.05, ease: 'back.out(2)' });
+		});
 	}
 
 	// --- The books, made once (each keeps its mesh when the sort changes; only its position changes).
@@ -698,10 +811,12 @@ export function createBookshelf(
 
 	// Put the books in `order` straight into their spots (no animation), hiding the rest, on a bookcase
 	// built for them. Used when there's no time to animate, and when the shelf changes width.
+	let currentMode: SortMode = 'random';
 	function placeAll(order: ShelfBook[]) {
 		const { placed, rowCount: rows } = layoutBooks(order);
 		const shown = new Set(order.map((b) => b.id));
 		buildCase(rows);
+		buildPlates(placed, currentMode, false);
 		for (const mesh of bookMeshes) {
 			mesh.visible = shown.has((mesh.userData as BookMeshData).book.id);
 			mesh.scale.setScalar(1);
@@ -714,19 +829,20 @@ export function createBookshelf(
 		}
 	}
 
-	function arrange(order: ShelfBook[], animate = true): Promise<void> {
+	function arrange(order: ShelfBook[], animate = true, mode: SortMode = 'random'): Promise<void> {
 		// A book is open: close it first, then sort once it's back on the shelf.
 		if (opener.isActive()) {
 			opener.close();
 			return new Promise<void>((resolve) => {
 				const wait = () => (opener.isActive() ? setTimeout(wait, 100) : resolve());
 				wait();
-			}).then(() => arrange(order, animate));
+			}).then(() => arrange(order, animate, mode));
 		}
-		const key = order.map((b) => b.id).join();
+		const key = `${mode}|${order.map((b) => b.id).join()}`; // (the same order under a new sort still needs new plates)
 		if (key === currentOrder) return Promise.resolve();
 		currentOrder = key;
 		currentBooks = order;
+		currentMode = mode;
 		shuffle?.progress(1); // still shuffling from the last change: finish that instantly first
 
 		const { placed, rowCount: rows } = layoutBooks(order);
@@ -767,8 +883,11 @@ export function createBookshelf(
 		});
 		if (!leaving.length && !entering.length && !moving.length) {
 			rebuildCase();
+			buildPlates(placed, mode, true);
 			return Promise.resolve();
 		}
+		// The old plates come off as the books start moving; the new ones go up once they've settled.
+		for (const plate of plates.children) gsap.to(plate.scale, { x: 0.01, y: 0.01, duration: 0.2 });
 
 		shuffling = true;
 		const timeline = gsap.timeline();
@@ -839,6 +958,7 @@ export function createBookshelf(
 		return new Promise((resolve) => {
 			timeline.eventCallback('onComplete', () => {
 				rebuildCase();
+				buildPlates(placed, mode, true);
 				for (const mesh of bookMeshes) mesh.userData.targetZ = mesh.userData.restZ;
 				shuffling = false;
 				shuffle = null;

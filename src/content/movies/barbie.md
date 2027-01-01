@@ -11,4 +11,5 @@ tmdbId: 346698
 letterboxd: "https://boxd.it/bCLK"
 watched: []
 rating: 5
+liked: true
 ---

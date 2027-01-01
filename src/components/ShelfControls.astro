@@ -13,8 +13,9 @@ interface Props {
 	yearVerb: string; // "Read", "Watched": "Read in 2025"
 	decades: { key: string; label: string; count: number }[]; // the decade chart's bars
 	decadeVerb: string; // "Published", "Released"
+	genres?: { name: string; count: number }[]; // Movies: the Genre menu (none on Books)
 }
-const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, decadeVerb } = Astro.props;
+const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, decadeVerb, genres } = Astro.props;
 ---
 
 <div class="shelf-toolbar">
@@ -50,6 +51,12 @@ const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, d
 			<option value={bar.key}>{bar.key === 'old' ? `${decadeVerb} before ${OLD_BEFORE}` : `${decadeVerb} ${bar.label}`}</option>
 		))}
 	</select>
+	{genres && (
+		<select id="filter-genre" aria-label="Genre" autocomplete="off">
+			<option value="">Any genre</option>
+			{genres.map(({ name, count }) => <option value={name}>{name} ({count})</option>)}
+		</select>
+	)}
 	<!-- Rating range: two sliders laid on top of each other make one track with two handles. -->
 	<div class="rating-range" role="group" aria-labelledby="rating-label">
 		<span id="rating-label" class="rating-label">Any rating</span>

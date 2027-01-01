@@ -32,7 +32,6 @@ const unsorted: ShelfMovie[] = movies.map((movie) => {
 		publicRating: movie.data.publicRating,
 		pages: movie.data.runtime,
 		published: movie.data.released,
-		genre: movie.data.genres[0],
 		genres: movie.data.genres,
 		tags: movie.data.genres.join(' '),
 		poster: movie.data.poster,
@@ -59,10 +58,11 @@ const ratingsBreakdown = [5, 4, 3, 2, 1].map((stars) => ({
 	stars,
 	count: rated.filter((m) => Math.round(m.rating!) === stars).length,
 }));
-// The genres I watch most (the search box matches genres, so each links to a search).
+// Genres: a movie counts once for each genre it has. The top five are a card; all of them are the Genre menu.
 const genreCounts = new Map<string, number>();
 for (const movie of unsorted) for (const genre of movie.genres) genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
-const topGenres = [...genreCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+const allGenres = [...genreCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const topGenres = allGenres.slice(0, 5);
 
 // --- The charts. Movies watched each year: a movie counts once in every year I watched it (twice in one
 // year is still one). Every year from the first to the last, empty ones included.
@@ -119,14 +119,14 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 		<div class="lists charts">
 			<div class="list-card">
 				<h3>Movies watched per year</h3>
-				{yearBars.length ? <BarChart chart="year" label="Movies watched per year" bars={yearBars} /> : <p class="chart-empty">No watch dates yet.</p>}
+				{yearBars.length ? <BarChart chart="year" label="Movies watched per year" bars={yearBars} noun={['movie', 'movies']} /> : <p class="chart-empty">No watch dates yet.</p>}
 				{undated > 0 && (
 					<a class="chart-note" href="?year=none" data-filter>+ {undated} watched with no date</a>
 				)}
 			</div>
 			<div class="list-card">
 				<h3>Movies by decade released</h3>
-				<BarChart chart="decade" label="Movies by the decade they were released" bars={decadeBars} />
+				<BarChart chart="decade" label="Movies by the decade they were released" bars={decadeBars} noun={['movie', 'movies']} />
 			</div>
 		</div>
 
@@ -149,7 +149,7 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 				<ul>
 					{topGenres.map(([genre, count]) => (
 						<li>
-							<a href={`?q=${encodeURIComponent(genre)}`} data-filter>
+							<a href={`?genre=${encodeURIComponent(genre)}`} data-filter>
 								<span>{genre}</span>
 								<span>{count}</span>
 							</a>
@@ -171,6 +171,7 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 				yearVerb="Watched"
 				decades={decadeBars}
 				decadeVerb="Released"
+				genres={allGenres.map(([name, count]) => ({ name, count }))}
 			/>
 			<div id="spacer" class="shelf-stage">
 				<canvas id="scene" aria-hidden="true"></canvas>
@@ -207,7 +208,7 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 
 		<script>
 			import gsap from 'gsap';
-			import { createVideoWall, type ShelfMovie } from '../../../scripts/videowall3d';
+			import { createVideoWall, groupOf, type ShelfMovie } from '../../../scripts/videowall3d';
 			import { initShelfControls } from '../../../scripts/shelfControls';
 
 			const movies: ShelfMovie[] = JSON.parse(document.getElementById('movie-data')!.textContent!);
@@ -217,7 +218,7 @@ const decadeBars = decadeBarsFor(unsorted.map((m) => m.published), 'Released');
 				{ panel: document.getElementById('movie-panel')!, closeButton: document.getElementById('movie-close')! },
 				movies,
 			);
-			initShelfControls(movies, wall, 'movies');
+			initShelfControls(movies, wall, 'movies', groupOf); // groupOf: the list view's headings follow the wall's signs
 
 			// ?open=<movie id> opens that case (the "most recent watch" card uses it, and it's handy for testing).
 			const openId = new URLSearchParams(location.search).get('open');

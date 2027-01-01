@@ -11,5 +11,6 @@ tmdbId: 496243
 letterboxd: "https://boxd.it/hTha"
 watched: []
 rating: 5
+liked: true
 favorite: true
 ---

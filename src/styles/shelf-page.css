@@ -348,6 +348,22 @@ html.simple .shelf-list {
 	grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
 	gap: 1.5rem 1rem;
 }
+/* A group's heading in the list (Movies: "Drama", "★★★★½", "1990s"…): a full-width row, so the group starts
+   on a new line. */
+.shelf-list .list-group {
+	grid-column: 1 / -1;
+	padding-bottom: 0.3rem;
+	border-bottom: 1px solid var(--control-line);
+}
+.shelf-list .list-group:not(:first-child) {
+	margin-top: 1rem;
+}
+.list-group h3 {
+	margin: 0;
+	font-family: var(--heading-font);
+	font-size: 1.1rem;
+	color: var(--accent);
+}
 .shelf-list a {
 	display: flex;
 	flex-direction: column;

@@ -1,0 +1,13 @@
+---
+title: "Avengers: Infinity War"
+released: 2018
+director: "Joe Russo & Anthony Russo"
+runtime: 149
+genres: ["Adventure","Action","Science Fiction"]
+publicRating: 8.2
+summary: "As the Avengers and their allies have continued to protect the world from threats too large for any one hero to handle, a new danger has emerged from the cosmic shadows: Thanos. A despot of intergalactic infamy, his goal is to collect all six Infinity Stones, artifacts of unimaginable power, and use them to inflict his twisted will on all of reality. Everything the Avengers have fought for has led up to this moment - the fate of Earth and existence itself has never been more uncertain."
+poster: "/posters/avengers-infinity-war.jpg"
+tmdbId: 299536
+letterboxd: "https://boxd.it/9vEe"
+watched: []
+---

@@ -14,8 +14,9 @@ interface Props {
 	chart: string; // which filter the columns set: "year" or "decade"
 	label: string; // what the chart shows, for screen readers
 	bars: Bar[];
+	noun?: [string, string]; // what's counted, one and many: ["movie", "movies"] (default: books)
 }
-const { chart, label, bars } = Astro.props;
+const { chart, label, bars, noun = ['book', 'books'] } = Astro.props;
 
 // Gridlines at round numbers: the smallest step from this list that needs at most 4 lines above zero.
 // The chart's top is the first gridline at or above the tallest column.
@@ -23,7 +24,7 @@ const max = Math.max(1, ...bars.map((bar) => bar.count));
 const step = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => Math.ceil(max / s) <= 4) ?? Math.ceil(max / 4);
 const top = Math.ceil(max / step) * step;
 const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
-const books = (count: number) => `${count} ${count === 1 ? 'book' : 'books'}`;
+const counted = (count: number) => `${count} ${count === 1 ? noun[0] : noun[1]}`;
 ---
 
 <figure class="chart" data-chart={chart} aria-label={label} style={`--columns: ${bars.length}`}>
@@ -37,14 +38,14 @@ const books = (count: number) => `${count} ${count === 1 ? 'book' : 'books'}`;
 		</div>
 		<div class="bars">
 			{bars.map((bar) =>
-				// A column with no books isn't a link: there'd be nothing to show.
+				// A column with nothing in it isn't a link: there'd be nothing to show.
 				bar.count ? (
-					<a class="bar" href={bar.href} data-filter data-key={bar.key} data-href={bar.href} aria-label={`${bar.name}: ${books(bar.count)}`} style={`--h: ${bar.count / top}`}>
+					<a class="bar" href={bar.href} data-filter data-key={bar.key} data-href={bar.href} aria-label={`${bar.name}: ${counted(bar.count)}`} style={`--h: ${bar.count / top}`}>
 						<span class="fill" />
-						<span class="tip" aria-hidden="true">{bar.name}: {books(bar.count)}</span>
+						<span class="tip" aria-hidden="true">{bar.name}: {counted(bar.count)}</span>
 					</a>
 				) : (
-					<span class="bar empty" aria-label={`${bar.name}: no books`} />
+					<span class="bar empty" aria-label={`${bar.name}: no ${noun[1]}`} />
 				),
 			)}
 		</div>

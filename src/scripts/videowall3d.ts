@@ -1,11 +1,12 @@
 // The Movies tab's cool view: a wall of DVD cases in a video rental store, drawn with Three.js.
 // Every case faces out, standing on white metal shelves against a light slat wall, and a sign above each
-// shelf says what's on it, following the sort (genre, year, stars…). Scrolling the page moves the camera
+// shelf says what's on it, following the sort (year, stars, letter…). Scrolling the page moves the camera
 // down the wall (the canvas is sticky, like the bookshelf). Clicking a case takes it off the shelf and opens
 // it like a DVD: the cover swings open, the details are on the inside of the cover, and the disc is on the right.
 import * as THREE from 'three';
 import gsap from 'gsap';
-import type { SortMode } from '../lib/shelfOrder';
+import { groupOf, stars, type SortMode } from '../lib/shelfOrder';
+export { groupOf }; // (the movies page passes it on to the list view)
 
 export type ShelfMovie = {
 	id: string;
@@ -19,7 +20,6 @@ export type ShelfMovie = {
 	publicRating?: number; // TMDB's, out of 10
 	pages?: number; // the runtime in minutes (named like a book's page count, for the shared sort)
 	published?: number; // the year it came out
-	genre?: string; // the main genre
 	genres: string[];
 	tags?: string; // the genres, for the search box
 	poster?: string;
@@ -41,10 +41,12 @@ const NARROW_COLUMNS = 3; // phones
 const NARROW_BELOW = 700; // px of window width
 const ROW_H = 3.1; // one shelf, floor to floor: the sign, then the cases, then the shelf board
 const SIGN_SPACE = 0.9; // the top of each row, where its sign hangs
+const NO_SIGN_SPACE = 0.3; // a shelf that carries on the group above has no sign, so it sits closer
 const SIGN_H = 0.46;
 const LEAN = -0.07; // the cases lean back against the wall a little (radians)
 const REST_Z = 0.24; // how far a case's middle stands out from the wall
 const HOVER_PULL = 0.35;
+const HOVER_LIFT = 0.18; // and lifts, so its bottom clears the lip on the front of the shelf
 const BG = '#0e2f9e'; // same as --bg in the movies theme (ShelvesLayout.astro)
 const YELLOW = '#ffd23f';
 const INK = '#0b2577';
@@ -55,44 +57,9 @@ const TEX_W = 360;
 const TEX_H = Math.round((TEX_W * CASE_H) / CASE_W);
 
 // "★★★★½"
-export function stars(rating: number) {
-	return '★'.repeat(Math.floor(rating)) + (rating % 1 ? '½' : '');
-}
-
-// --- The signs: which group a movie belongs to under each sort. Consecutive movies in the same group share
-// a shelf; small groups share one with their neighbours (the sign then names them all).
-function groupOf(movie: ShelfMovie, mode: SortMode): string {
-	switch (mode) {
-		case 'title': {
-			const letter = movie.title.replace(/^(the|a|an)\s+/i, '').charAt(0).toUpperCase();
-			return /[A-Z]/.test(letter) ? letter : '#';
-		}
-		case 'watched':
-		case 'read':
-			return movie.finished?.slice(0, 4) ?? 'No date';
-		case 'first':
-			return movie.first?.slice(0, 4) ?? 'No date';
-		case 'released':
-		case 'published':
-			return movie.published ? `${Math.floor(movie.published / 10) * 10}s` : 'Unknown';
-		case 'rating':
-			return movie.rating ? stars(movie.rating) : 'Not rated';
-		case 'runtime':
-		case 'pages': {
-			const minutes = movie.pages;
-			if (!minutes) return 'Unknown length';
-			if (minutes < 100) return 'Under 100 min';
-			if (minutes < 120) return '100–120 min';
-			if (minutes < 150) return '2–2½ hours';
-			return 'Over 2½ hours';
-		}
-		case 'genre':
-			return movie.genre ?? 'Other';
-		default:
-			return '';
-	}
-}
-// Random order has no groups: the shelves get store-style names instead.
+// The signs follow groupOf() (src/lib/shelfOrder.ts): consecutive movies in the same group share a shelf;
+// small groups share one with their neighbours (the sign then names them all).
+// Random order has no groups: the shelves get store-style names instead, each used once.
 const RANDOM_SIGNS = ['Staff picks', 'Just returned', 'Rewind', 'Popcorn picks', 'Tonight?', 'Hidden gems', 'Be kind, rewind'];
 
 type Row = { movies: ShelfMovie[]; sign: string };
@@ -100,8 +67,14 @@ type Row = { movies: ShelfMovie[]; sign: string };
 function layoutRows(order: ShelfMovie[], mode: SortMode, columns: number): Row[] {
 	const rows: Row[] = [];
 	if (mode === 'random' || !order.length) {
-		for (let i = 0; i < order.length; i += columns) {
-			rows.push({ movies: order.slice(i, i + columns), sign: RANDOM_SIGNS[rows.length % RANDOM_SIGNS.length] });
+		// The shelves are split evenly between the names (each name used once, over a run of shelves); the
+		// name goes on the first shelf of its run.
+		const count = Math.ceil(order.length / columns);
+		const names = Math.min(RANDOM_SIGNS.length, count);
+		for (let r = 0; r < count; r++) {
+			const section = Math.floor((r * names) / count);
+			const first = r === 0 || Math.floor(((r - 1) * names) / count) !== section;
+			rows.push({ movies: order.slice(r * columns, (r + 1) * columns), sign: first ? RANDOM_SIGNS[section] : '' });
 		}
 		return rows;
 	}
@@ -113,17 +86,20 @@ function layoutRows(order: ShelfMovie[], mode: SortMode, columns: number): Row[]
 		else groups.push({ label, movies: [movie] });
 	}
 	// Fill the shelves: a group that fits next to what's on the current shelf joins it; otherwise it starts
-	// a new shelf (and a big group takes as many shelves as it needs).
+	// a new shelf (and a big group takes as many shelves as it needs). Only a group's first shelf has its sign:
+	// the shelves after it carry on under the same sign (and take no other groups, so the sign stays true).
 	let open: { movies: ShelfMovie[]; labels: string[] } | null = null;
 	const shelves: { movies: ShelfMovie[]; labels: string[] }[] = [];
 	for (const group of groups) {
-		if (open && open.movies.length + group.movies.length <= columns) {
+		// (Except under My rating: each rating always gets its own shelves, never shared with another.)
+		const share = mode !== 'rating';
+		if (share && open && open.labels.length && open.movies.length + group.movies.length <= columns) {
 			open.movies.push(...group.movies);
 			open.labels.push(group.label);
 			continue;
 		}
 		for (let i = 0; i < group.movies.length; i += columns) {
-			open = { movies: group.movies.slice(i, i + columns), labels: [group.label] };
+			open = { movies: group.movies.slice(i, i + columns), labels: i === 0 ? [group.label] : [] };
 			shelves.push(open);
 		}
 	}
@@ -131,7 +107,9 @@ function layoutRows(order: ShelfMovie[], mode: SortMode, columns: number): Row[]
 	for (const shelf of shelves) {
 		const { labels } = shelf;
 		const sign =
-			labels.length === 1
+			labels.length === 0
+				? '' // a group's second, third… shelf
+				: labels.length === 1
 				? labels[0]
 				: mode === 'title' || labels.length > 3
 					? `${labels[0]} – ${labels.at(-1)}`
@@ -322,11 +300,9 @@ type Case = {
 	hinge: THREE.Group; // the front cover's hinge, down the case's left side; turns to open it
 	cover: THREE.Mesh;
 	tray: THREE.Mesh;
-	coverCtx: CanvasRenderingContext2D;
-	coverTexture: THREE.CanvasTexture;
-	discTexture?: THREE.CanvasTexture; // made the first time the case is opened
-	discCtx?: CanvasRenderingContext2D;
-	poster?: HTMLImageElement;
+	coverMaterial: THREE.MeshStandardMaterial; // the front: a plain blue case until its picture is made
+	picture?: { ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture }; // only while near the screen
+	loading: boolean;
 	targetZ: number;
 	x: number; // its spot on the wall
 	y: number;
@@ -380,20 +356,34 @@ export function createVideoWall(
 	const shelves = new THREE.Group();
 	scene.add(shelves);
 	const shelfMaterial = new THREE.MeshStandardMaterial({ color: '#f3f5f9', roughness: 0.35, metalness: 0.25 });
-	let rowCount = 0;
-	let wallTop = 0; // y of the wall's top edge (the first sign hangs just below)
+	const wallTop = 0; // y of the wall's top edge (the first sign hangs just below)
 	let wallHeight = 0;
-	const rowTop = (row: number) => wallTop - 0.35 - row * ROW_H;
-	const caseY = (row: number) => rowTop(row) - SIGN_SPACE - CASE_H / 2;
+	// Where each row starts and its cases' middle, from the top down: rows with a sign need room for it.
+	let rowTops: number[] = [];
+	let caseYs: number[] = [];
+	function measureRows(rows: Row[]) {
+		rowTops = [];
+		caseYs = [];
+		let y = wallTop - 0.35;
+		for (const row of rows) {
+			const space = row.sign ? SIGN_SPACE : NO_SIGN_SPACE;
+			rowTops.push(y);
+			caseYs.push(y - space - CASE_H / 2);
+			y -= ROW_H - SIGN_SPACE + space;
+		}
+		wallHeight = Math.max(ROW_H, wallTop - y) + 0.5;
+	}
+	const rowTop = (row: number) => rowTops[row];
+	const caseY = (row: number) => caseYs[row];
 
-	function buildShelves(rows: number) {
-		rowCount = rows;
+	function buildShelves(rows: Row[]) {
+		measureRows(rows);
 		for (const child of [...shelves.children]) {
 			shelves.remove(child);
 			(child as THREE.Mesh).geometry.dispose();
 		}
 		const width = innerWidth() + 0.6;
-		for (let row = 0; row < rows; row++) {
+		for (let row = 0; row < rows.length; row++) {
 			const bottom = caseY(row) - CASE_H / 2;
 			const board = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.55), shelfMaterial);
 			board.position.set(0, bottom - 0.035, 0.275);
@@ -404,7 +394,6 @@ export function createVideoWall(
 				shelves.add(mesh);
 			}
 		}
-		wallHeight = Math.max(1, rows) * ROW_H + 0.5;
 		wall.scale.y = wallHeight;
 		wall.position.y = wallTop - wallHeight / 2;
 		slats.repeat.set(80 / 0.3, wallHeight / 0.3);
@@ -423,6 +412,7 @@ export function createVideoWall(
 			material.dispose();
 		}
 		rows.forEach((row, i) => {
+			if (!row.sign) return;
 			const image = drawSign(row.sign);
 			let width = (SIGN_H * image.width) / image.height;
 			const scale = Math.min(1, innerWidth() / width); // a very long sign shrinks to fit the shelf
@@ -438,6 +428,7 @@ export function createVideoWall(
 	}
 
 	// --- The cases.
+	const INSERT_BAR = 4 / 90; // the coloured band across the top of the insert, as a share of its height
 	const plastic = new THREE.MeshStandardMaterial({ color: '#15171d', roughness: 0.45 });
 	const insideImage = (() => {
 		// The inside of the cover: a printed insert. The details panel (HTML) sits on top of it.
@@ -445,7 +436,7 @@ export function createVideoWall(
 		ctx.fillStyle = '#f6f4ee';
 		ctx.fillRect(0, 0, 64, 90);
 		ctx.fillStyle = BG;
-		ctx.fillRect(0, 0, 64, 4);
+		ctx.fillRect(0, 0, 64, INSERT_BAR * 90);
 		return c;
 	})();
 	const insideMaterial = new THREE.MeshStandardMaterial({ map: texture(insideImage, renderer), roughness: 0.8 });
@@ -454,13 +445,21 @@ export function createVideoWall(
 	coverGeometry.translate(CASE_W / 2, 0, COVER_T / 2); // so the hinge (the group's origin) is at the left edge
 	const trayGeometry = new THREE.BoxGeometry(CASE_W, CASE_H, CASE_D);
 
+	// Until a case's picture is made, its front is this: a plain blue case (one texture, shared by all).
+	const blankTexture = (() => {
+		const [c, ctx] = makeCanvas(36, 51);
+		ctx.fillStyle = BG;
+		ctx.fillRect(0, 0, 36, 51);
+		ctx.fillStyle = 'rgb(255 255 255 / 0.12)';
+		ctx.fillRect(4, 18, 28, 3);
+		ctx.fillRect(8, 24, 20, 2);
+		return texture(c, renderer);
+	})();
+
 	const cases: Case[] = movies.map((movie) => {
-		const [coverCanvas, coverCtx] = makeCanvas(TEX_W, TEX_H);
-		drawCover(coverCtx, movie);
-		const coverTexture = texture(coverCanvas, renderer);
-		const posterMaterial = new THREE.MeshStandardMaterial({ map: coverTexture, roughness: 0.35 });
+		const coverMaterial = new THREE.MeshStandardMaterial({ map: blankTexture, roughness: 0.35 });
 		// A box's six faces: right, left, top, bottom, front, back.
-		const cover = new THREE.Mesh(coverGeometry, [plastic, plastic, plastic, plastic, posterMaterial, insideMaterial]);
+		const cover = new THREE.Mesh(coverGeometry, [plastic, plastic, plastic, plastic, coverMaterial, insideMaterial]);
 		const tray = new THREE.Mesh(trayGeometry, [plastic, plastic, plastic, plastic, trayFront, plastic]);
 		const hinge = new THREE.Group();
 		hinge.position.set(-CASE_W / 2, 0, CASE_D / 2);
@@ -473,31 +472,59 @@ export function createVideoWall(
 			mesh.userData.caseIndex = -1;
 		}
 		scene.add(group);
-		return { movie, group, hinge, cover, tray, coverCtx, coverTexture, targetZ: REST_Z, x: 0, y: 0 };
+		return { movie, group, hinge, cover, tray, coverMaterial, loading: false, targetZ: REST_Z, x: 0, y: 0 };
 	});
 	cases.forEach((c, i) => (c.cover.userData.caseIndex = c.tray.userData.caseIndex = i));
 	const caseById = new Map(cases.map((c) => [c.movie.id, c]));
 	const shownMeshes = () => cases.filter((c) => c.group.visible).flatMap((c) => [c.cover, c.tray]);
 
-	// The posters load a moment after the wall first appears, each case switching from its title card as its
-	// picture arrives.
-	setTimeout(() => {
-		for (const c of cases) {
-			if (!c.movie.poster) continue;
+	// --- The pictures on the cases. Each one takes graphics memory, too much for phones if all ~300 were
+	// made at once, so a case only gets its picture (title card, then the poster once it downloads) while it's
+	// within a couple of screens of what's showing, and gives it back when it's far away. Checked every frame.
+	const loadImage = (src: string) =>
+		new Promise<HTMLImageElement | undefined>((resolve) => {
 			const image = new Image();
-			image.onload = () => {
-				c.poster = image;
-				drawCover(c.coverCtx, c.movie, image);
-				c.coverTexture.needsUpdate = true;
-				if (c.discCtx) {
-					// Opened before its poster arrived: put the poster on the disc now.
-					drawDisc(c.discCtx, c.movie, image);
-					c.discTexture!.needsUpdate = true;
+			image.onload = () => resolve(image);
+			image.onerror = () => resolve(undefined);
+			image.src = src;
+		});
+	let inFlight = 0;
+	function makePicture(c: Case) {
+		const [canvas, ctx] = makeCanvas(TEX_W, TEX_H);
+		drawCover(ctx, c.movie);
+		c.picture = { ctx, texture: texture(canvas, renderer) };
+		c.coverMaterial.map = c.picture.texture;
+		if (!c.movie.poster) return;
+		c.loading = true;
+		inFlight++;
+		loadImage(c.movie.poster).then((image) => {
+			inFlight--;
+			c.loading = false;
+			if (!image || !c.picture) return; // (gone far away again while it downloaded)
+			drawCover(c.picture.ctx, c.movie, image);
+			c.picture.texture.needsUpdate = true;
+		});
+	}
+	function dropPicture(c: Case) {
+		if (!c.picture) return;
+		c.coverMaterial.map = blankTexture;
+		c.picture.texture.dispose();
+		c.picture = undefined;
+	}
+	function updatePictures(viewY: number, reach: number) {
+		let started = 0;
+		for (const c of cases) {
+			const y = c === openCase ? viewY : c.group.position.y;
+			const distance = Math.min(Math.abs(y - viewY), Math.abs(c.y - viewY));
+			if (c.group.visible && distance < reach) {
+				// A few new ones per frame, so scrolling fast doesn't stall a frame drawing dozens of canvases.
+				if (!c.picture && started < 8 && inFlight < 24) {
+					makePicture(c);
+					started++;
 				}
-			};
-			image.src = c.movie.poster;
+			} else if (distance > reach * 1.6 && !c.loading) dropPicture(c);
 		}
-	}, 300);
+	}
 
 	// --- Where everything goes for a given order.
 	let currentOrder: ShelfMovie[] = movies;
@@ -512,7 +539,7 @@ export function createVideoWall(
 		});
 	}
 	function placeAll(rows: Row[]) {
-		buildShelves(rows.length);
+		buildShelves(rows);
 		buildSigns(rows, false);
 		place(rows);
 		const shown = new Set(rows.flatMap((row) => row.movies.map((m) => m.id)));
@@ -672,6 +699,7 @@ export function createVideoWall(
 		style.width = `${right - left}px`;
 		style.height = `${bottom - top}px`;
 		style.fontSize = `${THREE.MathUtils.clamp((right - left) / 24, 11, 17)}px`;
+		style.borderTopWidth = `${(bottom - top) * INSERT_BAR}px`; // the same band as the insert underneath
 	}
 
 	function open(c: Case) {
@@ -680,14 +708,19 @@ export function createVideoWall(
 		holdCamera = true;
 		openCase = c;
 		animating = true;
-		if (!c.discTexture) {
-			const [discCanvas, discCtx] = makeCanvas(TEX_W, TEX_H);
-			drawDisc(discCtx, c.movie, c.poster);
-			c.discTexture = texture(discCanvas, renderer);
-			c.discCtx = discCtx;
+		// The disc: drawn now (with the poster once it's loaded, usually straight from the browser's cache),
+		// and thrown away when the case closes.
+		const [discCanvas, discCtx] = makeCanvas(TEX_W, TEX_H);
+		drawDisc(discCtx, c.movie);
+		const discTexture = texture(discCanvas, renderer);
+		if (c.movie.poster) {
+			loadImage(c.movie.poster).then((image) => {
+				if (!image) return;
+				drawDisc(discCtx, c.movie, image);
+				discTexture.needsUpdate = true;
+			});
 		}
-		const discMaterial = new THREE.MeshStandardMaterial({ map: c.discTexture, roughness: 0.4 });
-		(c.tray.material as THREE.Material[])[4] = discMaterial;
+		(c.tray.material as THREE.Material[])[4] = new THREE.MeshStandardMaterial({ map: discTexture, roughness: 0.4 });
 		fillPanel(c.movie);
 		const target = poseOpen(c, true);
 		dim.visible = true;
@@ -696,9 +729,12 @@ export function createVideoWall(
 			.timeline({
 				onComplete: () => {
 					animating = false;
+					// The details are flat HTML, so they can't swing round with the cover: they appear once it's
+					// open, fading in over the blank insert rather than snapping on.
 					ui.panel.hidden = false;
 					ui.closeButton.hidden = false;
 					positionPanel(c);
+					gsap.fromTo([ui.panel, ui.closeButton], { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power1.out' });
 					ui.closeButton.focus({ preventScroll: true });
 				},
 			})
@@ -721,7 +757,10 @@ export function createVideoWall(
 					openCase = null;
 					dim.visible = false;
 					c.targetZ = REST_Z;
-					(c.tray.material as THREE.Material[])[4] = trayFront; // (the disc stays in memory for next time)
+					const disc = (c.tray.material as THREE.MeshStandardMaterial[])[4];
+					disc.map?.dispose();
+					disc.dispose();
+					(c.tray.material as THREE.Material[])[4] = trayFront;
 				},
 			})
 			.to(c.hinge.rotation, { y: 0, duration: 0.6, ease: 'power2.inOut' }, 0)
@@ -802,11 +841,14 @@ export function createVideoWall(
 			canvas.title = '';
 		} else updateHover();
 		if (openCase && !animating) positionPanel(openCase);
+		updatePictures(viewY, visibleHeight * 1.5 + ROW_H);
 
 		if (!shuffling) {
 			for (const c of cases) {
 				if (c === openCase) continue;
 				c.group.position.z += (c.targetZ - c.group.position.z) * 0.18;
+				const lift = c.targetZ > REST_Z ? HOVER_LIFT : 0;
+				c.group.position.y += (c.y + lift - c.group.position.y) * 0.18;
 				const lean = c === hovered ? LEAN * 0.3 : LEAN;
 				c.group.rotation.x += (lean - c.group.rotation.x) * 0.18;
 			}
@@ -845,11 +887,10 @@ export function createVideoWall(
 		if (window.scrollY > stageTop() + 1) glideTo(stageTop(), 0.6);
 
 		const before = new Map(cases.map((c) => [c, { x: c.x, y: c.y, visible: c.group.visible }]));
-		const growing = rows.length > rowCount;
-		if (growing) {
-			buildShelves(rows.length);
-			resize();
-		}
+		// The new shelves go up straight away (their heights depend on which rows have signs), and the cases
+		// travel to them.
+		buildShelves(rows);
+		resize();
 		for (const sign of signs.children) gsap.to(sign.scale, { x: 0.01, y: 0.01, duration: 0.2 });
 		place(rows);
 		const shown = new Set(rows.flatMap((row) => row.movies.map((m) => m.id)));
@@ -858,10 +899,6 @@ export function createVideoWall(
 		return new Promise((resolve) => {
 			const timeline = gsap.timeline({
 				onComplete: () => {
-					if (!growing) {
-						buildShelves(rows.length);
-						resize();
-					}
 					for (const c of cases) if (!shown.has(c.movie.id)) c.group.visible = false;
 					shuffling = false;
 					shuffle = null;
@@ -880,7 +917,7 @@ export function createVideoWall(
 			order.forEach((movie, i) => {
 				const c = caseById.get(movie.id)!;
 				const was = before.get(c)!;
-				const at = 0.15 + i * 0.03;
+				const at = 0.15 + i * Math.min(0.03, 1.2 / order.length); // the whole wave takes at most ~1.2 s
 				const out = REST_Z + 0.6 + (i % 3) * 0.3; // three travel lanes, so cases crossing paths rarely touch
 				c.targetZ = REST_Z;
 				if (!was.visible) {

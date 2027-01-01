@@ -1,0 +1,13 @@
+---
+title: "Santa Buddies"
+released: 2009
+director: "Robert Vince"
+runtime: 88
+genres: ["Family","Adventure","Fantasy"]
+publicRating: 5.9
+summary: "When Puppy Paws, the fun-loving son of Santa Paws, gets bored, he finds Budderball on Santa's naughty list and figures he's just the dog to show him how to be an ordinary pup. When the magical Christmas Icicle starts to melt however, and the world begins to forget the true meaning of the season, it's up to Puppy Paws and his newfound Buddies to journey back to the North Pole and save Christmas."
+poster: "/posters/santa-buddies.jpg"
+tmdbId: 24833
+letterboxd: "https://boxd.it/1wTo"
+watched: []
+---

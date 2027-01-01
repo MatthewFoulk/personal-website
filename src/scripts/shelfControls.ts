@@ -12,7 +12,14 @@ export type Shelf<T> = {
 	setPaused(paused: boolean): void;
 };
 
-export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, noun: string) {
+// groupOf (optional): the group an item belongs to under a sort ("Drama", "★★★★½"…). With it, the list view
+// starts each group on a new line under its name. An empty name means no headings (Random).
+export function initShelfControls<T extends Item>(
+	items: T[],
+	shelf: Shelf<T>,
+	noun: string,
+	groupOf?: (item: T, mode: SortMode) => string,
+) {
 	// --- Hide stats / Show stats (the class on <html> hides them; an inline script on the page sets it
 	// before the stats are drawn, so they never flash up first).
 	const statsToggle = document.getElementById('stats-toggle')!;
@@ -59,6 +66,7 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 	const searchClear = document.getElementById('search-clear')!;
 	const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
 	const decadeSelect = document.getElementById('filter-decade') as HTMLSelectElement;
+	const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement | null; // (Movies only)
 	const charts = [...document.querySelectorAll<HTMLElement>('.chart')];
 	const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
 	const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
@@ -79,14 +87,30 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 			decade: decadeSelect.value,
 			minRating: Number(ratingMin.value),
 			maxRating: Number(ratingMax.value),
+			genre: genreSelect?.value ?? '',
 		};
 		const order = sortBooks(filterBooks(items, filters), mode);
 
 		const shown = new Set(order.map((item) => item.id));
 		for (const [id, li] of listItems) li.hidden = !shown.has(id);
-		for (const item of order) listElement.append(listItems.get(item.id)!); // append() moves an existing element
+		for (const heading of listElement.querySelectorAll(':scope > .list-group')) heading.remove();
+		let group = '';
+		for (const item of order) {
+			// A new group: its heading first (a full-width row in the grid, so the group starts on a new line).
+			const name = groupOf?.(item, mode) ?? '';
+			if (name && name !== group) {
+				const heading = document.createElement('li');
+				heading.className = 'list-group';
+				const title = document.createElement('h3');
+				title.textContent = name;
+				heading.append(title);
+				listElement.append(heading);
+			}
+			group = name;
+			listElement.append(listItems.get(item.id)!); // append() moves an existing element
+		}
 
-		const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || ratingFiltered(filters));
+		const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || filters.genre || ratingFiltered(filters));
 
 		// The charts: mark the column of the active year / decade (the others fade). Clicking it again
 		// turns the filter off: its link goes to the page with no filters while it's selected.
@@ -118,6 +142,7 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 		param('q', filters.search.trim());
 		param('year', filters.year);
 		param('decade', filters.decade);
+		param('genre', filters.genre ?? '');
 		// "rating=3-5", or "rating=4" when both ends are the same.
 		param(
 			'rating',
@@ -132,7 +157,7 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 		shelf.arrange(order, animate, mode);
 	}
 
-	for (const select of [sortSelect, yearSelect, decadeSelect]) {
+	for (const select of [sortSelect, yearSelect, decadeSelect, ...(genreSelect ? [genreSelect] : [])]) {
 		select.addEventListener('change', () => {
 			if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
 			update(true);
@@ -175,6 +200,7 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 	});
 	clearButton.addEventListener('click', () => {
 		searchInput.value = yearSelect.value = decadeSelect.value = '';
+		if (genreSelect) genreSelect.value = '';
 		ratingMin.value = '1';
 		ratingMax.value = '5';
 		showRatingRange();
@@ -188,6 +214,7 @@ export function initShelfControls<T extends Item>(items: T[], shelf: Shelf<T>, n
 		searchInput.value = params.get('q') ?? '';
 		yearSelect.value = params.get('year') ?? '';
 		decadeSelect.value = params.get('decade') ?? '';
+		if (genreSelect) genreSelect.value = params.get('genre') ?? '';
 		// "rating=3-5" or "rating=4" (range inputs clamp anything outside 1–5 by themselves).
 		const [low, high = low] = (params.get('rating') ?? '1-5').split('-');
 		ratingMin.value = low;

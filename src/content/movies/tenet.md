@@ -11,4 +11,5 @@ tmdbId: 577922
 letterboxd: "https://boxd.it/leq4"
 watched: []
 rating: 4
+liked: true
 ---

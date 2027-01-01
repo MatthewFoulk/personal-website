@@ -1,0 +1,13 @@
+---
+title: "The Hangover"
+released: 2009
+director: "Todd Phillips"
+runtime: 100
+genres: ["Comedy"]
+publicRating: 7.3
+summary: "When three friends finally come to after a raucous night of bachelor-party revelry, they find a baby in the closet and a tiger in the bathroom. But they can't seem to locate their best friend, Doug – who's supposed to be tying the knot. Launching a frantic search for Doug, the trio perseveres through a nasty hangover to try to make it to the church on time."
+poster: "/posters/the-hangover.jpg"
+tmdbId: 18785
+letterboxd: "https://boxd.it/1GjK"
+watched: []
+---

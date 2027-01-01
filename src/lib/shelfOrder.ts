@@ -14,7 +14,7 @@ export type Sortable = {
 	rating?: number;
 	pages?: number;
 	published?: number; // the year
-	genre?: string; // the main genre (movies)
+	genres?: string[]; // movies: every genre it has (the Genre filter matches any of them)
 	tags?: string; // more words the search box matches (movies: the genres)
 };
 
@@ -31,8 +31,7 @@ export type SortMode =
 	| 'runtime'
 	| 'published'
 	| 'released'
-	| 'rating'
-	| 'genre';
+	| 'rating';
 
 // Each page's Sort by menu. The first one is the default.
 export const SORT_MODES: { value: SortMode; label: string }[] = [
@@ -42,6 +41,7 @@ export const SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'title', label: 'Title' },
 	{ value: 'pages', label: 'Page count' },
 	{ value: 'published', label: 'Date published' },
+	{ value: 'rating', label: 'My rating' },
 ];
 export const MOVIE_SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'random', label: 'Random' },
@@ -51,7 +51,6 @@ export const MOVIE_SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'released', label: 'Date released' },
 	{ value: 'rating', label: 'My rating' },
 	{ value: 'runtime', label: 'Runtime' },
-	{ value: 'genre', label: 'Genre' },
 ];
 
 // "Brandon Sanderson" -> "Sanderson". A trailing "Jr." or "III" is skipped ("Bill Martin Jr." -> "Martin").
@@ -103,12 +102,6 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 		// Highest first; unrated last. Same rating: A–Z.
 		return sorted.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || byTitle(a, b));
 	}
-	if (mode === 'genre') {
-		// By main genre A–Z (none last), then title.
-		return sorted.sort(
-			(a, b) => Number(!a.genre) - Number(!b.genre) || (a.genre ?? '').localeCompare(b.genre ?? '') || byTitle(a, b),
-		);
-	}
 	if (mode === 'first') {
 		// By the first time: newest first, undated last.
 		return sorted.sort((a, b) => (b.first ?? '').localeCompare(a.first ?? '') || newestFirst(a, b));
@@ -139,9 +132,10 @@ export type Filters = {
 	decade: string; // published in: "1990" (the 1990s), or "old" (before 1900). See decadeOf().
 	minRating: number; // the rating range, in whole stars: 1 to 5 means "any rating"
 	maxRating: number;
+	genre?: string; // movies: one of its genres ("Animation")
 };
 
-export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5 };
+export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5, genre: '' };
 
 // Which decade a book was published in, as the decade filter and the decades chart name it:
 // 1994 -> "1990"; anything before 1900 is one group, "old" (only a few books, centuries apart).
@@ -173,6 +167,7 @@ export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T
 		if (filters.year && filters.year !== 'none' && !(book.dates ?? [book.finished ?? '']).some((d) => d.startsWith(filters.year)))
 			return false;
 		if (filters.decade && decadeOf(book.published) !== filters.decade) return false;
+		if (filters.genre && !book.genres?.includes(filters.genre)) return false;
 		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
 		// Unrated books only show while the range is the full 1★–5★.
 		if (ratingFiltered(filters)) {
@@ -190,4 +185,52 @@ export function filterChoices<T extends Sortable>(books: T[]) {
 		.reverse();
 	const undated = books.some((b) => !b.finished);
 	return { years, undated };
+}
+
+// "★★★★½"
+export function stars(rating: number) {
+	return '★'.repeat(Math.floor(rating)) + (rating % 1 ? '½' : '');
+}
+
+// Which group an item belongs to under a sort: the headings in the list view (Books and Movies), the signs on
+// the movie wall and the brass plates on the bookshelf. '' means no groups for that sort (Random).
+export function groupOf(item: Sortable, mode: SortMode): string {
+	switch (mode) {
+		case 'title': {
+			const letter = filingTitle(item.title).charAt(0).toUpperCase();
+			return /[A-Z]/.test(letter) ? letter : '#';
+		}
+		case 'author': {
+			const letter = lastName(item.author || '?').charAt(0).toUpperCase();
+			return /[A-Z]/.test(letter) ? letter : '#';
+		}
+		case 'pages': {
+			const pages = item.pages;
+			if (!pages) return 'Unknown length';
+			if (pages < 200) return 'Under 200 pages';
+			if (pages < 400) return '200–400 pages';
+			if (pages < 600) return '400–600 pages';
+			return '600+ pages';
+		}
+		case 'read':
+		case 'watched':
+			return item.finished?.slice(0, 4) ?? 'No date';
+		case 'first':
+			return item.first?.slice(0, 4) ?? 'No date';
+		case 'published':
+		case 'released':
+			return item.published === undefined ? 'Unknown' : decadeName(decadeOf(item.published));
+		case 'rating':
+			return item.rating ? stars(item.rating) : 'Not rated';
+		case 'runtime': {
+			const minutes = item.pages;
+			if (!minutes) return 'Unknown length';
+			if (minutes < 100) return 'Under 100 min';
+			if (minutes < 120) return '100–120 min';
+			if (minutes < 150) return '2–2½ hours';
+			return 'Over 2½ hours';
+		}
+		default:
+			return '';
+	}
 }

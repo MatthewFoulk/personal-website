@@ -11,5 +11,6 @@ tmdbId: 545611
 letterboxd: "https://boxd.it/jUk4"
 watched: []
 rating: 5
+liked: true
 favorite: true
 ---
