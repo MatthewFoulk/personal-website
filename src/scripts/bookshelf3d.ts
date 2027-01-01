@@ -10,6 +10,7 @@ import gsap from 'gsap';
 import { hashOf } from '../lib/spines';
 import { createBookOpener, preloadCover, type BookMeshData } from './openBook';
 import { groupOf, type SortMode } from '../lib/shelfOrder';
+import { warmUp, whenIdle } from './warmUp';
 
 // Repeatable "random" numbers between 0 and 1: the same seed always gives the same sequence,
 // so the shelf looks identical on every visit.
@@ -273,6 +274,9 @@ export function createBookshelf(
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	// Drawing only when the picture changes (see frame()): anything that changes it without moving the camera
+	// or running a GSAP animation (a picture arriving, the bookcase rebuilt, the window resized) sets this.
+	let dirty = true;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping; // softer, film-like highlights
 	renderer.toneMappingExposure = 1.1;
 
@@ -454,6 +458,7 @@ export function createBookshelf(
 	const railMiddle = (row: number) =>
 		row === 0 ? caseTop + BOARD * 1.5 - RAIL / 2 : caseTop - row * ROW_HEIGHT - RAIL / 2;
 	function buildCase(rows: number) {
+		dirty = true;
 		for (const part of caseParts) {
 			scene.remove(part);
 			part.geometry.dispose();
@@ -504,6 +509,7 @@ export function createBookshelf(
 		});
 	}
 	function buildPlates(placed: Placed[], mode: SortMode, pop: boolean) {
+		dirty = true;
 		for (const plate of [...plates.children] as THREE.Mesh[]) {
 			plates.remove(plate);
 			plate.geometry.dispose();
@@ -596,6 +602,7 @@ export function createBookshelf(
 	let holdCamera = false;
 	let resizeWaiting = false;
 	function resize() {
+		dirty = true;
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		if (!width || !height) return; // hidden (list view): resized again when it comes back
@@ -656,10 +663,12 @@ export function createBookshelf(
 		const rect = canvas.getBoundingClientRect();
 		return out.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
 	}
-	canvas.addEventListener('pointermove', (event) => (mouse = { x: event.clientX, y: event.clientY }));
-	canvas.addEventListener('pointerleave', () => (mouse = null));
+	// pointerMoved: the hover needs checking again (it's also checked whenever the camera moves).
+	let pointerMoved = true;
+	canvas.addEventListener('pointermove', (event) => ((mouse = { x: event.clientX, y: event.clientY }), (pointerMoved = true)));
+	canvas.addEventListener('pointerleave', () => ((mouse = null), (pointerMoved = true)));
 	// Touch: there's no hovering, and a finger that starts scrolling shouldn't leave a book pulled out.
-	canvas.addEventListener('pointercancel', () => (mouse = null));
+	canvas.addEventListener('pointercancel', () => ((mouse = null), (pointerMoved = true)));
 	// Clicking a book opens it. While a book is open, the opener decides: clicking the closed book
 	// (cover view) opens it again, clicking anywhere else on the dimmed shelf closes it.
 	const opener = createBookOpener({ scene, camera, canvas, ...ui, frontOfShelf: CASE_DEPTH / 2 });
@@ -698,7 +707,7 @@ export function createBookshelf(
 			}
 			if (hit) openBook(hit.object as THREE.Mesh);
 		}
-		if (touch(event)) mouse = null; // no lingering "hover" after a tap
+		if (touch(event)) (mouse = null), (pointerMoved = true); // no lingering "hover" after a tap
 	});
 	// Was this click a tap? (Older Safari doesn't say which kind of pointer clicked; then go by the device.)
 	const touch = (event: MouseEvent) =>
@@ -724,10 +733,22 @@ export function createBookshelf(
 	}
 
 	// --- Animation loop: runs every frame (~60 times a second), unless paused (list view is showing).
+	// It only DRAWS when the picture would change: the camera moved (scrolling, the sway toward the mouse), a
+	// book is still sliding in or out, a GSAP animation is running (a shuffle, a book opening), or something set
+	// `dirty`. Otherwise it skips the drawing, which is most of the work, so a still shelf costs almost nothing.
+	// And while the shelf is scrolled out of sight (up in the stats), nothing is done at all.
 	let paused = false;
+	let onScreen = false; // (the observer reports straight away, so a shelf that starts on screen is drawn at once)
+	new IntersectionObserver(([entry]) => {
+		onScreen = entry.isIntersecting;
+		dirty = true;
+	}).observe(canvas);
+	const lastCamera = new THREE.Vector3(Infinity, 0, 0);
+	let wasBusy = false;
+	const animating = () => gsap.globalTimeline.getChildren(true, true, false).some((tween) => tween.isActive());
 	function frame() {
 		requestAnimationFrame(frame);
-		if (paused) return;
+		if (paused || !onScreen) return;
 		// While a book is open, the camera stays exactly where it was when it was tapped (see resize()),
 		// even if the page scrolls underneath. Once it's closed, catch up on any resize that waited.
 		holdCamera = opener.isActive();
@@ -748,6 +769,7 @@ export function createBookshelf(
 		camera.position.x = tilt.x;
 		camera.position.y = y + tilt.y;
 		camera.lookAt(0, y, 0);
+		const cameraMoved = camera.position.distanceToSquared(lastCamera) > 1e-8;
 
 		// Key light stays above-left of whatever is on screen, so shadows are always crisp.
 		key.position.set(-5, y + 6, 9);
@@ -760,21 +782,33 @@ export function createBookshelf(
 			hovered = null;
 			canvas.style.cursor = shuffling ? 'default' : 'pointer';
 			canvas.title = '';
-		} else {
+		} else if (pointerMoved || cameraMoved) {
 			updateHover();
 		}
+		pointerMoved = false;
 		opener.update(); // keep the details panel lined up with the open book
 
-		// Ease each book toward its target position (rest, or pulled out when hovered).
+		// Ease each book toward its target position (rest, or pulled out when hovered); close enough snaps.
 		// Not while shuffling: then GSAP is moving the books.
+		let sliding = false;
 		if (!shuffling) {
 			for (const mesh of bookMeshes) {
 				const { targetZ } = mesh.userData;
-				mesh.position.z += (targetZ - mesh.position.z) * 0.18;
+				const gap = targetZ - mesh.position.z;
+				if (gap === 0) continue;
+				sliding = true;
+				mesh.position.z = Math.abs(gap) < 1e-4 ? targetZ : mesh.position.z + gap * 0.18;
 			}
 		}
 
-		renderer.render(scene, camera);
+		// One more frame after the last animation ends, so its final position is drawn.
+		const busy = shuffling || opener.isActive() || animating();
+		if (dirty || cameraMoved || sliding || busy || wasBusy) {
+			renderer.render(scene, camera);
+			lastCamera.copy(camera.position);
+			dirty = false;
+		}
+		wasBusy = busy;
 	}
 	requestAnimationFrame(frame);
 
@@ -797,6 +831,9 @@ export function createBookshelf(
 				cover.map = texture;
 				cover.color.set('#ffffff'); // don't tint the picture with the spine color
 				cover.needsUpdate = true;
+				dirty = true;
+				if (!onScreen) whenIdle(() => renderer.initTexture(texture)); // uploaded ahead of time, like the rest
+
 			});
 		}
 	}, 500);
@@ -819,6 +856,7 @@ export function createBookshelf(
 	// built for them. Used when there's no time to animate, and when the shelf changes width.
 	let currentMode: SortMode = 'random';
 	function placeAll(order: ShelfBook[]) {
+		dirty = true;
 		const { placed, rowCount: rows } = layoutBooks(order);
 		const shown = new Set(order.map((b) => b.id));
 		buildCase(rows);
@@ -836,6 +874,7 @@ export function createBookshelf(
 	}
 
 	function arrange(order: ShelfBook[], animate = true, mode: SortMode = 'random'): Promise<void> {
+		dirty = true;
 		// A book is open: close it first, then sort once it's back on the shelf.
 		if (opener.isActive()) {
 			opener.close();
@@ -975,6 +1014,10 @@ export function createBookshelf(
 		});
 	}
 
+	// Compile the shaders and upload the pictures in the background while the stats are on screen, so the
+	// first look at the shelf doesn't freeze the page (see warmUp.ts).
+	whenIdle(() => warmUp(renderer, scene, camera)); // once the page has appeared
+
 	return {
 		// Move the books into a new order: with the shuffle animation, or instantly (animate = false).
 		// Resolves when the books have settled.
@@ -987,7 +1030,7 @@ export function createBookshelf(
 		// Stop drawing while the shelf is hidden (list view), and start again.
 		setPaused(value: boolean) {
 			paused = value;
-			if (!paused) resize(); // its size may have changed while it was hidden
+			if (!paused) resize(); // its size may have changed while it was hidden (and resize() redraws)
 		},
 	};
 }

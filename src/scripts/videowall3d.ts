@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { groupOf, stars, type SortMode } from '../lib/shelfOrder';
+import { warmUp, whenIdle } from './warmUp';
 export { groupOf }; // (the movies page passes it on to the list view)
 
 export type ShelfMovie = {
@@ -323,6 +324,9 @@ export function createVideoWall(
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	// Drawing only when the picture changes (see frame()): anything that changes it without moving the camera
+	// or running a GSAP animation (a cover arriving, the shelves rebuilt, the window resized) sets this.
+	let dirty = true;
 
 	let narrow = window.innerWidth < NARROW_BELOW;
 	let columns = narrow ? NARROW_COLUMNS : WIDE_COLUMNS;
@@ -387,6 +391,7 @@ export function createVideoWall(
 	const caseY = (row: number) => caseYs[row];
 
 	function buildShelves(rows: Row[]) {
+		dirty = true;
 		measureRows(rows);
 		for (const child of [...shelves.children]) {
 			shelves.remove(child);
@@ -414,6 +419,7 @@ export function createVideoWall(
 	const signs = new THREE.Group();
 	scene.add(signs);
 	function buildSigns(rows: Row[], pop: boolean) {
+		dirty = true;
 		for (const sign of [...signs.children] as THREE.Mesh[]) {
 			signs.remove(sign);
 			sign.geometry.dispose();
@@ -502,6 +508,7 @@ export function createVideoWall(
 		});
 	let inFlight = 0;
 	function makePicture(c: Case) {
+		dirty = true;
 		const [canvas, ctx] = makeCanvas(TEX_W, TEX_H);
 		drawCover(ctx, c.movie);
 		c.picture = { ctx, texture: texture(canvas, renderer) };
@@ -515,10 +522,12 @@ export function createVideoWall(
 			if (!image || !c.picture) return; // (gone far away again while it downloaded)
 			drawCover(c.picture.ctx, c.movie, image);
 			c.picture.texture.needsUpdate = true;
+			dirty = true;
 		});
 	}
 	function dropPicture(c: Case) {
 		if (!c.picture) return;
+		dirty = true;
 		c.coverMaterial.map = blankTexture;
 		c.picture.texture.dispose();
 		c.picture = undefined;
@@ -551,6 +560,7 @@ export function createVideoWall(
 		});
 	}
 	function placeAll(rows: Row[]) {
+		dirty = true;
 		buildShelves(rows);
 		buildSigns(rows, false);
 		place(rows);
@@ -570,6 +580,7 @@ export function createVideoWall(
 	let holdCamera = false; // while a case is open, the camera stays put (its open spot was worked out from it)
 	let resizeWaiting = false;
 	function resize() {
+		dirty = true;
 		const width = canvas.clientWidth;
 		const height = canvas.clientHeight;
 		if (!width || !height) return; // hidden (list view)
@@ -794,9 +805,11 @@ export function createVideoWall(
 		const rect = canvas.getBoundingClientRect();
 		return out.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
 	}
-	canvas.addEventListener('pointermove', (event) => (mouse = { x: event.clientX, y: event.clientY }));
-	canvas.addEventListener('pointerleave', () => (mouse = null));
-	canvas.addEventListener('pointercancel', () => (mouse = null));
+	// pointerMoved: the hover needs checking again (it's also checked whenever the camera moves).
+	let pointerMoved = true;
+	canvas.addEventListener('pointermove', (event) => ((mouse = { x: event.clientX, y: event.clientY }), (pointerMoved = true)));
+	canvas.addEventListener('pointerleave', () => ((mouse = null), (pointerMoved = true)));
+	canvas.addEventListener('pointercancel', () => ((mouse = null), (pointerMoved = true)));
 	const caseAt = (x: number, y: number) => {
 		raycaster.setFromCamera(toCanvas(x, y, new THREE.Vector2()), camera);
 		const hit = raycaster.intersectObjects(shownMeshes(), false)[0];
@@ -809,7 +822,7 @@ export function createVideoWall(
 			const c = caseAt(event.clientX, event.clientY);
 			if (c) open(c);
 		}
-		if ((event as PointerEvent).pointerType === 'touch') mouse = null;
+		if ((event as PointerEvent).pointerType === 'touch') (mouse = null), (pointerMoved = true);
 	});
 
 	function updateHover() {
@@ -824,11 +837,24 @@ export function createVideoWall(
 		canvas.title = hovered ? hovered.movie.title : '';
 	}
 
-	// --- Animation loop.
+	// --- Animation loop. It only DRAWS when the picture would change: the camera moved (scrolling, the sway
+	// toward the mouse), a case is still sliding, a GSAP animation is running (a shuffle, a case opening), or
+	// something set `dirty`. Otherwise it skips the drawing, which is most of the work. And while the wall is
+	// scrolled out of sight (up in the stats), nothing is done at all.
 	let paused = false;
+	let onScreen = false; // (the observer reports straight away, so a shelf that starts on screen is drawn at once)
+	new IntersectionObserver(([entry]) => {
+		onScreen = entry.isIntersecting;
+		dirty = true;
+	}).observe(canvas);
+	const lastCamera = new THREE.Vector3(Infinity, 0, 0);
+	let wasBusy = false;
+	const tweening = () => gsap.globalTimeline.getChildren(true, true, false).some((tween) => tween.isActive());
+	// Ease a value toward its target; close enough snaps, so a still case stops counting as moving.
+	const ease = (value: number, target: number) => (Math.abs(target - value) < 1e-4 ? target : value + (target - value) * 0.18);
 	function frame() {
 		requestAnimationFrame(frame);
-		if (paused) return;
+		if (paused || !onScreen) return;
 		holdCamera = openCase !== null;
 		if (!holdCamera && resizeWaiting) {
 			resizeWaiting = false;
@@ -841,6 +867,7 @@ export function createVideoWall(
 		camera.position.x = tilt.x;
 		camera.position.y = viewY + tilt.y;
 		camera.lookAt(0, viewY, 0);
+		const cameraMoved = camera.position.distanceToSquared(lastCamera) > 1e-8;
 		key.position.set(-3, viewY + 7, 10);
 		key.target.position.set(0, viewY, 0);
 		dim.position.y = viewY;
@@ -850,21 +877,34 @@ export function createVideoWall(
 			hovered = null;
 			canvas.style.cursor = openCase ? 'pointer' : 'default';
 			canvas.title = '';
-		} else updateHover();
+		} else if (pointerMoved || cameraMoved) updateHover();
+		pointerMoved = false;
 		if (openCase && !animating) positionPanel(openCase);
 		updatePictures(viewY, visibleHeight * 1.5 + ROW_H);
 
+		let sliding = false;
 		if (!shuffling) {
 			for (const c of cases) {
 				if (c === openCase) continue;
-				c.group.position.z += (c.targetZ - c.group.position.z) * 0.18;
+				const g = c.group;
 				const lift = c.targetZ > REST_Z ? HOVER_LIFT : 0;
-				c.group.position.y += (c.y + lift - c.group.position.y) * 0.18;
 				const lean = c === hovered ? LEAN * 0.3 : LEAN;
-				c.group.rotation.x += (lean - c.group.rotation.x) * 0.18;
+				if (g.position.z === c.targetZ && g.position.y === c.y + lift && g.rotation.x === lean) continue;
+				sliding = true;
+				g.position.z = ease(g.position.z, c.targetZ);
+				g.position.y = ease(g.position.y, c.y + lift);
+				g.rotation.x = ease(g.rotation.x, lean);
 			}
 		}
-		renderer.render(scene, camera);
+
+		// One more frame after the last animation ends, so its final position is drawn.
+		const busy = shuffling || openCase !== null || tweening();
+		if (dirty || cameraMoved || sliding || busy || wasBusy) {
+			renderer.render(scene, camera);
+			lastCamera.copy(camera.position);
+			dirty = false;
+		}
+		wasBusy = busy;
 	}
 	requestAnimationFrame(frame);
 
@@ -875,6 +915,7 @@ export function createVideoWall(
 	let shuffling = false;
 	let orderKey = '';
 	function arrange(order: ShelfMovie[], animate = true, mode: SortMode = 'random'): Promise<void> {
+		dirty = true;
 		if (openCase) {
 			close();
 			return new Promise<void>((resolve) => {
@@ -949,6 +990,10 @@ export function createVideoWall(
 			});
 		});
 	}
+
+	// Compile the shaders and upload the pictures in the background while the stats are on screen, so the
+	// first look at the shelf doesn't freeze the page (see warmUp.ts).
+	whenIdle(() => warmUp(renderer, scene, camera)); // once the page has appeared
 
 	return {
 		arrange,
