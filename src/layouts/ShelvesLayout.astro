@@ -1,4 +1,6 @@
 ---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 // The shared layout for every shelves page: the <head>, the theme (colors and fonts), the header and the tabs.
 // A page uses it like this, and its own content appears where <slot /> is:
 //   <ShelvesLayout title="Shelves"> ...page content... </ShelvesLayout>
@@ -65,19 +67,21 @@ const path = Astro.url.pathname;
 				margin: 0 auto;
 				padding: 2rem 1.5rem 4rem;
 			}
-		</style>
+		
+	/* The footer: small and quiet, under everything. */
+	.site-footer {
+		max-width: 1000px;
+		margin: 0 auto;
+		padding: 2rem 1.5rem;
+		font-size: 0.85rem;
+	}
+	.site-footer a {
+		color: var(--muted);
+	}
+</style>
 	</head>
 	<body>
-		<header class="site-header">
-			<a href="/">Home</a>
-			<a href="/shelves/books">Shelves</a>
-			{viewToggle && (
-				<div class="view-switch" role="group" aria-label="View">
-					<button type="button" data-view="cool">Cool</button>
-					<button type="button" data-view="simple">Simple</button>
-				</div>
-			)}
-		</header>
+		<Header viewToggle={viewToggle} />
 
 		<!-- Tabs: one page per shelf. aria-current="page" marks the tab for the page you're on
 		     (screen readers announce it, and the CSS below highlights it). -->
@@ -98,53 +102,37 @@ const path = Astro.url.pathname;
 		     A page fills it with <Fragment slot="wide">...</Fragment>; pages that don't use it get nothing here. -->
 		<slot name="wide" />
 
-		<!-- The Cool | Simple switch: flips the "simple" class on <html>, remembers the choice, and tells the page
-		     (a "viewchange" event) so its scripts can react, e.g. pause the 3D shelf while it's hidden. -->
-		<script>
-			const buttons = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
-			function markPressed() {
-				const simple = document.documentElement.classList.contains('simple');
-				for (const button of buttons) button.setAttribute('aria-pressed', String((button.dataset.view === 'simple') === simple));
-			}
-			for (const button of buttons) {
-				button.addEventListener('click', () => {
-					const simple = button.dataset.view === 'simple';
-					document.documentElement.classList.toggle('simple', simple);
-					localStorage.setItem('view', simple ? 'simple' : 'cool');
-					markPressed();
-					window.dispatchEvent(new CustomEvent('viewchange'));
-				});
-			}
-			markPressed();
-		</script>
+		<Footer />
+
 	</body>
 </html>
 
-<!-- Scoped (no is:global): these only affect the header and tabs written in this file. -->
+<!-- Scoped (no is:global): these only affect the tabs written in this file, plus the header (a component,
+     so its selectors are wrapped in :global() to reach into it). -->
 <style>
-	.site-header {
+	:global(.site-header) {
 		display: flex;
 		align-items: center;
-		gap: 1.5rem;
+		gap: 1rem;
 		padding: 1rem 1.5rem;
 		border-bottom: 1px solid var(--oxblood);
 	}
-	.site-header a {
+	:global(.site-header a) {
 		color: var(--paper);
 		text-decoration: none;
 	}
-	.site-header a:hover {
+	:global(.site-header a:hover) {
 		color: var(--accent);
 	}
 	/* Cool | Simple: two buttons that look like one switch, pushed to the right end of the header. */
-	.view-switch {
+	:global(.view-switch) {
 		display: flex;
 		margin-left: auto;
 		border: 1px solid var(--oxblood-light);
 		border-radius: 999px;
 		overflow: hidden;
 	}
-	.view-switch button {
+	:global(.view-switch button) {
 		border: none;
 		background: transparent;
 		color: var(--muted);
@@ -152,7 +140,12 @@ const path = Astro.url.pathname;
 		padding: 0.15rem 0.9rem;
 		cursor: pointer;
 	}
-	.view-switch button[aria-pressed='true'] {
+	@media (max-width: 420px) {
+		:global(.view-switch button) {
+			padding: 0.15rem 0.7rem;
+		}
+	}
+	:global(.view-switch button[aria-pressed='true']) {
 		background: var(--oxblood-light);
 		color: var(--paper);
 	}

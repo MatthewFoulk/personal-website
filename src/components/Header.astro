@@ -1,0 +1,56 @@
+---
+// The header nav on every page: the same links everywhere. Plain by default; a layout can style it (the
+// shelves layout does, see .site-header there).
+// viewToggle adds the Cool | Simple switch (only pages with both views have one).
+interface Props {
+	viewToggle?: boolean;
+}
+const { viewToggle = false } = Astro.props;
+const path = Astro.url.pathname;
+// aria-current marks the link for the section you're in (screen readers announce it; styles can show it).
+const current = (href: string) => (href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined;
+---
+
+<header class="site-header">
+	<nav aria-label="Site">
+		<a href="/" aria-current={current('/')}>Home</a>
+		<a href="/shelves/books" aria-current={current('/shelves')}>Shelves</a>
+	</nav>
+	{viewToggle && (
+		<div class="view-switch" role="group" aria-label="View">
+			<button type="button" data-view="cool">Cool</button>
+			<button type="button" data-view="simple">Simple</button>
+		</div>
+	)}
+</header>
+
+<!-- The Cool | Simple switch: flips the "simple" class on <html>, remembers the choice, and tells the page
+     (a "viewchange" event) so its scripts can react, e.g. pause the 3D shelf while it's hidden.
+     (On pages without the switch there are no buttons, so this does nothing.) -->
+<script>
+	const buttons = document.querySelectorAll<HTMLButtonElement>('.view-switch button');
+	function markPressed() {
+		const simple = document.documentElement.classList.contains('simple');
+		for (const button of buttons) button.setAttribute('aria-pressed', String((button.dataset.view === 'simple') === simple));
+	}
+	for (const button of buttons) {
+		button.addEventListener('click', () => {
+			const simple = button.dataset.view === 'simple';
+			document.documentElement.classList.toggle('simple', simple);
+			localStorage.setItem('view', simple ? 'simple' : 'cool');
+			markPressed();
+			window.dispatchEvent(new CustomEvent('viewchange'));
+		});
+	}
+	markPressed();
+</script>
+
+<style>
+	/* The only styling the header brings itself, so the links don't run together on the plain pages.
+	   (Astro drops the spaces between tags, so the gap has to come from CSS.) */
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem clamp(0.9rem, 4vw, 1.5rem); /* tighter on phones, so the links stay on one line */
+	}
+</style>

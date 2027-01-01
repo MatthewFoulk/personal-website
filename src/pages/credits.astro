@@ -1,0 +1,73 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+// Credits: every outside service, library and tool this site uses, and how. Plain on purpose, like the home page.
+---
+
+<BaseLayout title="Credits · Matthew Foulk">
+	<h1>Credits</h1>
+	<p>UNDER CONSTRUCTION</p>
+	<p>Where the data on this site comes from, what it's built with, and how AI was used to make it.</p>
+
+	<h2>Data</h2>
+	<h3>Books</h3>
+	<ul>
+		<li>
+			<a href="https://www.goodreads.com/">Goodreads</a>: my reading history (the books, my ratings, the dates I
+			finished them and my reviews) and each book's page count and original publication year, from a Goodreads
+			library export.
+		</li>
+		<li>
+			<a href="https://books.apple.com/">Apple Books</a>, through the iTunes Search API: most of the cover images, and
+			most of the book summaries (the publisher's description).
+		</li>
+		<li>
+			<a href="https://books.google.com/">Google Books</a>, through the Google Books API: covers and summaries for books
+			Apple doesn't have, and some missing publication years and ISBNs.
+		</li>
+		<li>
+			<a href="https://openlibrary.org/">Open Library</a>: the remaining covers and summaries.
+		</li>
+	</ul>
+
+	<h3>Movies</h3>
+	<ul>
+		<li>
+			<a href="https://letterboxd.com/">Letterboxd</a>: my watch history (the movies, my ratings, the dates I watched
+			them, likes, favorites and reviews), from a Letterboxd export and my public RSS feed.
+		</li>
+		<li>
+			<a href="https://www.themoviedb.org/">TMDB</a> (The Movie Database): posters, release years, directors, runtimes,
+			genres, summaries and the public ratings.
+			This product uses the TMDB API but is not endorsed or certified by TMDB.
+		</li>
+	</ul>
+
+	<p>
+		Covers, posters and summaries belong to their publishers and studios, and are shown here only to illustrate my own
+		lists.
+	</p>
+
+	<h2>Built with</h2>
+	<ul>
+		<li><a href="https://astro.build/">Astro</a>: the framework that builds the site.</li>
+		<li><a href="https://threejs.org/">Three.js</a>: the 3D bookshelf and the opening books.</li>
+		<li><a href="https://gsap.com/">GSAP</a>: the animations (shuffling the shelf, turning pages, scrolling).</li>
+		<li>
+			<a href="https://sharp.pixelplumbing.com/">sharp</a>, <a href="https://csv.js.org/parse/">csv-parse</a> and 
+			<a href="https://eemeli.org/yaml/">yaml</a>: used by the scripts that import my data and prepare the images.
+		</li>
+		<li><a href="https://www.cloudflare.com/">Cloudflare</a>: hosting. <a href="https://github.com/">GitHub</a>: the code.</li>
+	</ul>
+
+	<h2>AI</h2>
+	<ul>
+		<li>
+			<a href="https://claude.com/product/claude-code">Claude</a> (by Anthropic), through Claude Code, helped build this
+			site. I built the simple view of each page myself with Claude explaining as I went, and Claude wrote most of the
+			code for the "cool" views (the 3D shelf, the opening books, the charts and the animations) and the scripts that
+			import my data and find covers and summaries.
+		</li>
+		<li><a href="https://chatgpt.com/">ChatGPT</a> (by OpenAI): [HOW YOU USED CHATGPT]</li>
+	</ul>
+	<p>The books, movies, ratings and reviews are all my own.</p>
+</BaseLayout>
