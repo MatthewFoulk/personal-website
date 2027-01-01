@@ -1,0 +1,418 @@
+---
+// The Games tab: stats about my board games at the top, then every game as a box in a cube shelf (or, with the
+// toggle, a plain grid: the simple view).
+// Built like the Movies tab, and shares most of its parts: the controls (ShelfControls.astro and
+// src/scripts/shelfControls.ts), the sorting and filtering (src/lib/shelfOrder.ts), the charts
+// (BarChart.astro) and their styles (src/styles/shelf-page.css). The 3D shelf is src/scripts/kallax3d.ts.
+// The data comes from my BoardGameGeek collection (npm run import-games; see scripts/import-bgg.js).
+import { getCollection } from 'astro:content';
+import ShelvesLayout from '../../../layouts/ShelvesLayout.astro';
+import BarChart from '../../../components/BarChart.astro';
+import ShelfControls from '../../../components/ShelfControls.astro';
+import type { ShelfGame } from '../../../scripts/kallax3d';
+import { sortBooks, filterChoices, GAME_SORT_MODES, WEIGHT_GROUPS, weightGroup } from '../../../lib/shelfOrder';
+import { decadeBars as decadeBarsFor } from '../../../lib/chartBars';
+import '../../../styles/shelf-page.css';
+
+const games = await getCollection('games');
+const day = (date: Date) => date.toISOString().slice(0, 10); // "2025-03-04"
+
+// Everything the shelf needs about each game, in the shape the shared sort and filters expect
+// (see the ShelfGame type in kallax3d.ts for which field is which).
+const unsorted: ShelfGame[] = games.map((game) => {
+	const plays = [...game.data.plays].sort((a, b) => a.date.getTime() - b.date.getTime());
+	const dates = plays.map((p) => day(p.date));
+	return {
+		id: game.id,
+		title: game.data.title,
+		author: '',
+		finished: dates.at(-1),
+		first: dates[0],
+		dates,
+		playedWith: plays.map((p) => p.players),
+		plays: plays.length,
+		rating: game.data.rating,
+		publicRating: game.data.publicRating,
+		published: game.data.published,
+		weight: game.data.weight,
+		minPlayers: game.data.minPlayers,
+		maxPlayers: game.data.maxPlayers,
+		bestPlayers: game.data.bestPlayers,
+		minTime: game.data.minTime,
+		maxTime: game.data.maxTime,
+		time: game.data.maxTime ?? game.data.minTime,
+		owned: game.data.owned,
+		box: game.data.box,
+		review: game.body?.trim() || undefined,
+		bggId: game.data.bggId,
+	};
+});
+const shelfGames = sortBooks(unsorted, 'random');
+const choices = filterChoices(unsorted);
+
+// --- The stats.
+const thisYear = new Date().getFullYear();
+const owned = unsorted.filter((g) => g.owned).length;
+const allPlays = unsorted.flatMap((g) => g.dates.map((date, i) => ({ date, players: g.playedWith[i] })));
+const playsThisYear = allPlays.filter((p) => p.date.startsWith(String(thisYear))).length;
+const mostPlayed = sortBooks(unsorted, 'plays').find((g) => g.plays > 0);
+// Usual table size: the player count I've played with most often.
+const tableSizes = new Map<number, number>();
+for (const play of allPlays) if (play.players) tableSizes.set(play.players, (tableSizes.get(play.players) ?? 0) + 1);
+const usualTable = [...tableSizes].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+
+// Ratings, in whole stars (rounded, like the rating filter, so the counts agree).
+const rated = unsorted.filter((g) => g.rating);
+const ratingsBreakdown = [5, 4, 3, 2, 1].map((stars) => ({
+	stars,
+	count: rated.filter((g) => Math.round(g.rating!) === stars).length,
+}));
+// Weight: how many light, medium and heavy games.
+const weights = WEIGHT_GROUPS.map((group) => ({ ...group, count: unsorted.filter((g) => weightGroup(g.weight) === group.key).length }));
+// Player counts: how many games play with 2, 3, 4… (the Players menu goes up to the last one, as "8+").
+const MOST_PLAYERS = 8;
+const playerCounts = Array.from({ length: MOST_PLAYERS }, (_, i) => i + 1).map((n) => ({
+	n,
+	label: n === MOST_PLAYERS ? `${n}+ players` : `${n} ${n === 1 ? 'player' : 'players'}`,
+	value: n === MOST_PLAYERS ? `${n}+` : String(n),
+	count: unsorted.filter((g) => g.minPlayers && (n === MOST_PLAYERS ? (g.maxPlayers ?? 0) >= n : g.minPlayers <= n && n <= (g.maxPlayers ?? g.minPlayers)))
+		.length,
+}));
+
+// --- The charts. Plays each year (once there are plays), every year from the first to the last; and the
+// games by the decade they came out.
+const perYear = new Map<number, number>();
+for (const play of allPlays) perYear.set(Number(play.date.slice(0, 4)), (perYear.get(Number(play.date.slice(0, 4))) ?? 0) + 1);
+const years = [...perYear.keys()];
+const yearBars = years.length
+	? Array.from({ length: Math.max(...years) - Math.min(...years) + 1 }, (_, i) => Math.min(...years) + i).map((year) => ({
+			key: String(year),
+			label: String(year),
+			name: `Played in ${year}`,
+			count: perYear.get(year) ?? 0,
+			href: `?year=${year}`,
+		}))
+	: [];
+const decadeBars = decadeBarsFor(unsorted.map((g) => g.published), 'Published');
+---
+
+<ShelvesLayout title="Games · Shelves" viewToggle theme="games">
+	<h1 class="visually-hidden">Games</h1>
+
+	<button slot="tabs-end" id="stats-toggle" class="stats-toggle" type="button" aria-controls="stats-section" aria-expanded="true">Hide stats</button>
+	<script is:inline>
+		if (localStorage.getItem('stats') === 'hidden') document.documentElement.classList.add('stats-hidden');
+	</script>
+
+	<!-- Until the BoardGameGeek API key comes through (box art, descriptions and my logged plays come from it). -->
+	<p class="construction-note">
+		🚧 Under construction: box art, descriptions and my plays are coming once this is connected to the BoardGameGeek
+		API. For now the boxes are plain and the sizes are guesses.
+	</p>
+
+	<div id="stats-section">
+		<div class="stats">
+			<a class="stat stat-link" href="?owned=yes" data-filter>
+				<span class="stat-number">{owned}</span>
+				<span class="stat-label">games owned</span>
+			</a>
+			<a class="stat stat-link" href={`?year=${thisYear}`} data-filter>
+				<span class="stat-number">{playsThisYear}</span>
+				<span class="stat-label">plays in {thisYear}</span>
+			</a>
+			<div class="stat">
+				{mostPlayed ? (
+					<a class="stat-title" href={`?open=${mostPlayed.id}`}>{mostPlayed.title} ({mostPlayed.plays}×)</a>
+				) : (
+					<span class="stat-title">No plays logged yet</span>
+				)}
+				<span class="stat-label">most played</span>
+			</div>
+			<div class="stat">
+				{usualTable ? <span class="stat-number">{usualTable} players</span> : <span class="stat-title">—</span>}
+				<span class="stat-label">usual table size</span>
+			</div>
+		</div>
+
+		<div class="lists charts">
+			{yearBars.length > 0 && (
+				<div class="list-card">
+					<h3>Plays per year</h3>
+					<BarChart chart="year" label="Plays per year" bars={yearBars} noun={['play', 'plays']} />
+				</div>
+			)}
+			<div class="list-card">
+				<h3>Games by decade published</h3>
+				<BarChart chart="decade" label="Games by the decade they came out" bars={decadeBars} noun={['game', 'games']} />
+			</div>
+		</div>
+
+		<div class="lists">
+			<div class="list-card">
+				<h3>Ratings</h3>
+				<ul>
+					{ratingsBreakdown.map(({ stars, count }) => (
+						<li>
+							<a href={`?rating=${stars}`} data-filter aria-label={`${stars} stars: ${count} games`}>
+								<span>{'★'.repeat(stars)}</span>
+								<span>{count}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+			<div class="list-card">
+				<h3>Weight</h3>
+				<ul>
+					{weights.map((w) => (
+						<li>
+							<a href={`?weight=${w.key}`} data-filter>
+								<span>{w.label}</span>
+								<span>{w.count}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+			<div class="list-card">
+				<h3>Plays with</h3>
+				<ul class="player-counts">
+					{playerCounts.map((p) => (
+						<li>
+							<a href={`?players=${encodeURIComponent(p.value)}`} data-filter>
+								<span>{p.label}</span>
+								<span>{p.count}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+		</div>
+	</div>
+
+	<Fragment slot="wide">
+		<section class="shelf-section" aria-label="Game shelf">
+			<ShelfControls
+				sortModes={GAME_SORT_MODES}
+				noun="games"
+				searchPlaceholder="Search games"
+				years={choices.years}
+				undated={false}
+				yearVerb="Played"
+				decades={decadeBars}
+				decadeVerb="Published"
+				players={MOST_PLAYERS}
+				owned={owned}
+			/>
+			<div id="spacer" class="shelf-stage">
+				<canvas id="scene" aria-hidden="true"></canvas>
+			</div>
+
+			<!-- The simple view: a plain grid (hidden visually while the 3D shelf shows; screen readers still get it).
+			     Each links to the game on BoardGameGeek. -->
+			<nav class="shelf-list" aria-label="Games">
+				<ul>
+					{shelfGames.map((game) => (
+						<li data-id={game.id}>
+							<a href={`https://boardgamegeek.com/boardgame/${game.bggId}`}>
+								<span class="no-cover" aria-hidden="true">{game.title}</span>
+								<span class="list-title">{game.title}</span>
+								<span class="list-author">{[game.published, game.minPlayers && `${game.minPlayers}${game.maxPlayers && game.maxPlayers !== game.minPlayers ? `–${game.maxPlayers}` : ''} players`].filter(Boolean).join(' · ')}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</nav>
+		</section>
+
+		<!-- Filled in and placed beside a box taken off the shelf, by kallax3d.ts. -->
+		<div id="game-panel" role="dialog" hidden></div>
+		<button id="game-close" type="button" aria-label="Close (Escape)" hidden>✕ Close</button>
+
+		<noscript><style>.shelf-list { position: static; width: auto; height: auto; clip-path: none; padding: 4rem 2rem; }</style></noscript>
+
+		<script type="application/json" id="game-data" set:html={JSON.stringify(shelfGames).replace(/</g, '\\u003c')} />
+
+		<script>
+			import gsap from 'gsap';
+			import { createKallax, groupOf, type ShelfGame } from '../../../scripts/kallax3d';
+			import { initShelfControls } from '../../../scripts/shelfControls';
+
+			const games: ShelfGame[] = JSON.parse(document.getElementById('game-data')!.textContent!);
+			const shelf = createKallax(
+				document.getElementById('scene') as HTMLCanvasElement,
+				document.getElementById('spacer')!,
+				{ panel: document.getElementById('game-panel')!, closeButton: document.getElementById('game-close')! },
+				games,
+			);
+			initShelfControls(games, shelf, 'games', groupOf); // groupOf: the list view's headings follow the shelf's labels
+
+			// ?open=<game id> takes that box out (the "most played" card uses it, and it's handy for testing).
+			const openId = new URLSearchParams(location.search).get('open');
+			if (openId) {
+				gsap.ticker.lagSmoothing(0);
+				const url = new URL(location.href);
+				url.searchParams.delete('open');
+				history.replaceState(history.state, '', url);
+				setTimeout(() => shelf.openById(openId), 400);
+			}
+			for (const link of document.querySelectorAll<HTMLAnchorElement>('.stat-title[href^="?open="]')) {
+				link.addEventListener('click', (event) => {
+					event.preventDefault();
+					const id = new URL(link.href).searchParams.get('open')!;
+					const toolbar = document.querySelector<HTMLElement>('.shelf-toolbar')!;
+					window.scrollTo({ top: toolbar.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' });
+					setTimeout(() => shelf.openById(id), 500);
+				});
+			}
+		</script>
+	</Fragment>
+</ShelvesLayout>
+
+<style is:global>
+	/* Games only. The shared parts are in src/styles/shelf-page.css; the colors come from the games theme in
+	   ShelvesLayout.astro. */
+
+	/* COOL VIEW: the stat cards and lists are purple cards with an orange edge along the top. */
+	html:not(.simple) .stat,
+	html:not(.simple) .list-card {
+		background: var(--control);
+		border-radius: 12px;
+		border-top: 4px solid var(--accent);
+		padding: 1rem 1.15rem 0.9rem;
+		box-shadow: 0 10px 24px rgb(12 8 30 / 0.35);
+	}
+	html:not(.simple) .stat-title {
+		font-weight: 800;
+		font-size: 1.3rem;
+	}
+	html:not(.simple) .stat-link {
+		transition: transform 0.15s, box-shadow 0.15s;
+	}
+	html:not(.simple) .stat-link:hover,
+	html:not(.simple) .stat-link:focus-visible {
+		transform: translateY(-2px);
+		box-shadow: 0 14px 28px rgb(12 8 30 / 0.45);
+	}
+	html:not(.simple) .list-card h3 {
+		color: var(--muted);
+		font-weight: 600;
+	}
+	html:not(.simple) .list-card li > a:hover,
+	html:not(.simple) .list-card li > a:focus-visible {
+		color: var(--accent);
+	}
+	/* Orange columns on the purple cards. */
+	html:not(.simple) .list-card .chart {
+		--bar: var(--accent);
+	}
+	/* Eight player counts: two columns of four, so the card is no taller than the others. */
+	.player-counts {
+		columns: 2;
+		column-gap: 1.5rem;
+	}
+	.player-counts li {
+		break-inside: avoid;
+	}
+
+	.construction-note {
+		margin: 0 0 1rem;
+		padding: 0.6rem 0.9rem;
+		border: 1px dashed var(--accent);
+		border-radius: 10px;
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+
+	/* The details beside a box taken off the shelf. Placed and sized by the script every frame. */
+	#game-panel {
+		position: fixed;
+		z-index: 3;
+		box-sizing: border-box;
+		overflow: auto;
+		padding: 1.1rem 1.3rem;
+		background: var(--control);
+		color: var(--text);
+		border-top: 4px solid var(--accent);
+		border-radius: 12px;
+		box-shadow: 0 20px 40px rgb(12 8 30 / 0.5);
+		line-height: 1.45;
+		overscroll-behavior: contain;
+	}
+	#game-panel[hidden] {
+		display: none;
+	}
+	#game-panel p,
+	#game-panel h2,
+	#game-panel h3,
+	#game-panel ul {
+		margin: 0 0 0.6em;
+	}
+	.game-title {
+		font-size: 1.6rem;
+		font-weight: 800;
+		line-height: 1.1;
+	}
+	.game-facts {
+		font-weight: 700;
+	}
+	.game-more,
+	.game-public,
+	.game-unplayed {
+		color: var(--muted);
+		font-size: 0.92em;
+	}
+	.game-ratings {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3em 0.7em;
+	}
+	.game-stars {
+		color: var(--accent);
+		font-size: 1.25em;
+		letter-spacing: 0.05em;
+	}
+	.game-badge {
+		padding: 0.05em 0.6em;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--ink);
+		font-size: 0.8em;
+		font-weight: 700;
+	}
+	.game-heading {
+		font-size: 0.95em;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+	}
+	.game-plays {
+		padding-left: 1.1em;
+	}
+	.game-link {
+		color: var(--accent);
+		font-weight: 700;
+	}
+	#game-close {
+		position: fixed;
+		z-index: 3;
+		top: 1rem;
+		right: 1.5rem;
+		border: none;
+		border-radius: 999px;
+		padding: 0.35rem 0.9rem;
+		background: var(--accent);
+		color: var(--ink);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+		box-shadow: 0 3px 0 #c46f1c;
+	}
+	#game-close[hidden] {
+		display: none;
+	}
+	html.simple .shelf-list .no-cover {
+		background: var(--control);
+	}
+</style>

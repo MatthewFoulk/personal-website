@@ -42,13 +42,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 		</li>
 	</ul>
 
+	<h3>Games</h3>
+	<ul>
+		<li>
+			<a href="https://boardgamegeek.com/">BoardGameGeek</a>: my board game collection (the games, which ones I own and
+			my ratings) and each game's year, player counts, best player counts, play time, weight and average rating, from
+			a BoardGameGeek collection export.
+		</li>
+		<li>
+			Under construction: box art, descriptions and my plays will come from the BoardGameGeek API once it's connected.
+		</li>
+	</ul>
+
 	<h3>Writing</h3>
 	<ul>
 		<li>
-			The Osage orange photo is by Mahieddine23, under
-			<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, from
-			<a href="https://commons.wikimedia.org/wiki/File:Maclura_pomifera_fruit.JPG">Wikimedia Commons</a>.
+			The Osage orange photo is by Mahieddine23, under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>,
+			from <a href="https://commons.wikimedia.org/wiki/File:Maclura_pomifera_fruit.JPG">Wikimedia Commons</a>.
 		</li>
+		<li>The disc golf dogleg diagram was redrawn for this site.</li>
 	</ul>
 
 	<p>
@@ -59,11 +71,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 	<h2>Built with</h2>
 	<ul>
 		<li><a href="https://astro.build/">Astro</a>: the framework that builds the site.</li>
-		<li><a href="https://threejs.org/">Three.js</a>: the 3D bookshelf and the opening books.</li>
-		<li><a href="https://gsap.com/">GSAP</a>: the animations (shuffling the shelf, turning pages, scrolling).</li>
+		<li><a href="https://threejs.org/">Three.js</a>: the 3D shelves: the bookshelf and its opening books, the wall of DVD cases, and the cube shelf of board games.</li>
+		<li><a href="https://gsap.com/">GSAP</a>: the animations (shuffling the shelves, turning pages, opening cases and boxes, scrolling).</li>
 		<li>
-			<a href="https://sharp.pixelplumbing.com/">sharp</a>, <a href="https://csv.js.org/parse/">csv-parse</a> and 
-			<a href="https://eemeli.org/yaml/">yaml</a>: used by the scripts that import my data and prepare the images.
+			<a href="https://sharp.pixelplumbing.com/">sharp</a>, <a href="https://csv.js.org/parse/">csv-parse</a> and <a href="https://eemeli.org/yaml/">yaml</a>:
+			used by the scripts that import my data and prepare the images.
 		</li>
 		<li><a href="https://www.cloudflare.com/">Cloudflare</a>: hosting. <a href="https://github.com/">GitHub</a>: the code.</li>
 	</ul>
@@ -76,5 +88,5 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 			to bring my vision into reality.
 		</li>
 	</ul>
-	<p>The books, movies, ratings and reviews are all my own.</p>
+	<p>The books, movies, games, ratings and reviews are all my own.</p>
 </BaseLayout>

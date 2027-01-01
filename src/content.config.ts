@@ -69,6 +69,8 @@ const games = defineCollection({
 		minTime: z.number().int().optional(), // play time in minutes
 		maxTime: z.number().int().optional(),
 		publicRating: z.number().min(0).max(10).optional(), // the BGG average, out of 10
+		// The box, in cm: [width, height, depth] ([29.6, 29.6, 7.2]). Typed in by hand; without it the shelf guesses.
+		box: z.array(z.number().positive()).length(3).optional(),
 		// Every time I played it, oldest first, with how many people played. (From BGG's plays, once logged.)
 		plays: z.array(z.object({ date: z.coerce.date(), players: z.number().int().optional() })).default([]),
 	}),

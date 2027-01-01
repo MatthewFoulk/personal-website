@@ -1,8 +1,8 @@
 ---
-// The sort menu, the count and Clear, and the filter row, above a shelves page's 3D scene. Shared by Books
-// and Movies; src/scripts/shelfControls.ts makes them work (it finds them by these ids).
+// The sort menu, the count and Clear, and the filter row, above a shelves page's 3D scene. Shared by Books,
+// Movies and Games; src/scripts/shelfControls.ts makes them work (it finds them by these ids).
 import type { SortMode } from '../lib/shelfOrder';
-import { OLD_BEFORE } from '../lib/shelfOrder';
+import { OLD_BEFORE, TIME_GROUPS, WEIGHT_GROUPS } from '../lib/shelfOrder';
 
 interface Props {
 	sortModes: { value: SortMode; label: string }[];
@@ -15,8 +15,11 @@ interface Props {
 	decadeVerb: string; // "Published", "Released"
 	genres?: { name: string; count: number }[]; // Movies: the Genre menu (none on Books)
 	favorites?: number; // Movies: the Favorites checkbox, with how many there are
+	// Games: the Players, Play time and Weight menus, and the Owned checkbox.
+	players?: number; // the Players menu goes up to this many ("10+ players")
+	owned?: number; // how many I own (for the checkbox's label)
 }
-const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, decadeVerb, genres, favorites } = Astro.props;
+const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, decadeVerb, genres, favorites, players, owned } = Astro.props;
 ---
 
 <div class="shelf-toolbar">
@@ -41,11 +44,14 @@ const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, d
 		<input id="filter-search" type="search" placeholder={searchPlaceholder} aria-label={searchPlaceholder} autocomplete="off" />
 		<button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
 	</div>
-	<select id="filter-year" aria-label={`Year ${yearVerb.toLowerCase()}`} autocomplete="off">
-		<option value="">Any year</option>
-		{years.map((year) => <option value={year}>{yearVerb} in {year}</option>)}
-		{undated && <option value="none">No date</option>}
-	</select>
+	<!-- (No Year menu while there are no dates at all: games, until plays are logged.) -->
+	{(years.length > 0 || undated) && (
+		<select id="filter-year" aria-label={`Year ${yearVerb.toLowerCase()}`} autocomplete="off">
+			<option value="">Any year</option>
+			{years.map((year) => <option value={year}>{yearVerb} in {year}</option>)}
+			{undated && <option value="none">No date</option>}
+		</select>
+	)}
 	<select id="filter-decade" aria-label={`Decade ${decadeVerb.toLowerCase()}`} autocomplete="off">
 		<option value="">Any decade</option>
 		{decades.filter((bar) => bar.count).reverse().map((bar) => (
@@ -57,6 +63,30 @@ const { sortModes, noun, searchPlaceholder, years, undated, yearVerb, decades, d
 			<option value="">Any genre</option>
 			{genres.map(({ name, count }) => <option value={name}>{name} ({count})</option>)}
 		</select>
+	)}
+	{players !== undefined && (
+		<select id="filter-players" aria-label="Player count" autocomplete="off">
+			<option value="">Any player count</option>
+			{Array.from({ length: players }, (_, i) => i + 1).map((n) =>
+				n === players ? <option value={`${n}+`}>{n}+ players</option> : <option value={String(n)}>{n} {n === 1 ? 'player' : 'players'}</option>,
+			)}
+		</select>
+		<select id="filter-time" aria-label="Play time" autocomplete="off">
+			<option value="">Any play time</option>
+			{TIME_GROUPS.map((g) => <option value={g.key}>{g.label}</option>)}
+		</select>
+		<select id="filter-weight" aria-label="Weight (complexity)" autocomplete="off">
+			<option value="">Any weight</option>
+			{WEIGHT_GROUPS.map((g, i) => (
+				<option value={g.key}>{g.label} ({i === 0 ? `under ${g.below}` : g.below === Infinity ? `${WEIGHT_GROUPS[i - 1].below}+` : `${WEIGHT_GROUPS[i - 1].below}–${g.below}`})</option>
+			))}
+		</select>
+	)}
+	{owned !== undefined && (
+		<label class="pick-toggle">
+			<input type="checkbox" id="filter-owned" autocomplete="off" />
+			Owned ({owned})
+		</label>
 	)}
 	{favorites !== undefined && (
 		<label class="pick-toggle">

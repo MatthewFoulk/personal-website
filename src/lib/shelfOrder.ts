@@ -17,6 +17,13 @@ export type Sortable = {
 	genres?: string[]; // movies: every genre it has (the Genre filter matches any of them)
 	tags?: string; // more words the search box matches (movies: the genres)
 	favorite?: boolean; // movies: one of my favorites (the four on my Letterboxd profile, or hearted there)
+	// Board games:
+	plays?: number; // how many times I've played it
+	weight?: number; // complexity, 1 (light) to 5 (heavy)
+	time?: number; // play time in minutes (the longest, for a game like "30–60 min")
+	minPlayers?: number;
+	maxPlayers?: number;
+	owned?: boolean; // I own a copy
 };
 
 // Books and movies share the sorts underneath; some have a second name, so a movie's address says
@@ -32,7 +39,11 @@ export type SortMode =
 	| 'runtime'
 	| 'published'
 	| 'released'
-	| 'rating';
+	| 'rating'
+	| 'plays'
+	| 'played'
+	| 'weight'
+	| 'playtime';
 
 // Each page's Sort by menu. The first one is the default.
 export const SORT_MODES: { value: SortMode; label: string }[] = [
@@ -53,6 +64,32 @@ export const MOVIE_SORT_MODES: { value: SortMode; label: string }[] = [
 	{ value: 'rating', label: 'My rating' },
 	{ value: 'runtime', label: 'Runtime' },
 ];
+
+export const GAME_SORT_MODES: { value: SortMode; label: string }[] = [
+	{ value: 'random', label: 'Random' },
+	{ value: 'plays', label: 'Most played' },
+	{ value: 'played', label: 'Last played' },
+	{ value: 'title', label: 'Title' },
+	{ value: 'rating', label: 'My rating' },
+	{ value: 'weight', label: 'Weight' },
+	{ value: 'playtime', label: 'Play time' },
+	{ value: 'published', label: 'Date published' },
+];
+
+// Board games' play time and weight, in the groups the filters and the shelf labels use.
+export const TIME_GROUPS = [
+	{ key: 'short', label: 'Up to 30 min', upTo: 30 },
+	{ key: 'medium', label: '30–60 min', upTo: 60 },
+	{ key: 'long', label: '1–2 hours', upTo: 120 },
+	{ key: 'epic', label: 'Over 2 hours', upTo: Infinity },
+];
+export const timeGroup = (minutes?: number) => (minutes ? TIME_GROUPS.find((g) => minutes <= g.upTo)!.key : '');
+export const WEIGHT_GROUPS = [
+	{ key: 'light', label: 'Light', below: 2 },
+	{ key: 'medium', label: 'Medium', below: 3 },
+	{ key: 'heavy', label: 'Heavy', below: Infinity },
+];
+export const weightGroup = (weight?: number) => (weight ? WEIGHT_GROUPS.find((g) => weight < g.below)!.key : '');
 
 // "Brandon Sanderson" -> "Sanderson". A trailing "Jr." or "III" is skipped ("Bill Martin Jr." -> "Martin").
 export function lastName(author: string): string {
@@ -95,6 +132,18 @@ export function sortBooks<T extends Sortable>(books: T[], mode: SortMode): T[] {
 		// A–Z. { numeric: true } puts "Book 2" before "Book 10".
 		return sorted.sort(byTitle);
 	}
+	if (mode === 'plays') {
+		// Most played first; same count: A–Z.
+		return sorted.sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || byTitle(a, b));
+	}
+	if (mode === 'weight') {
+		// Heaviest first; unknown last.
+		return sorted.sort((a, b) => (b.weight ?? -1) - (a.weight ?? -1) || byTitle(a, b));
+	}
+	if (mode === 'playtime') {
+		// Quickest first (a game for a short evening at the front); unknown last.
+		return sorted.sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || byTitle(a, b));
+	}
 	if (mode === 'pages' || mode === 'runtime') {
 		// Longest first; books without a page count go last.
 		return sorted.sort((a, b) => (b.pages ?? -1) - (a.pages ?? -1));
@@ -135,9 +184,13 @@ export type Filters = {
 	maxRating: number;
 	genre?: string; // movies: one of its genres ("Animation")
 	pick?: '' | 'favorites'; // movies: only my favorites
+	players?: string; // games: plays with this many ("4"), or at least this many ("10+")
+	time?: string; // games: a TIME_GROUPS key ("short")
+	weight?: string; // games: a WEIGHT_GROUPS key ("light")
+	owned?: boolean; // games: only ones I own
 };
 
-export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5, genre: '', pick: '' };
+export const NO_FILTERS: Filters = { search: '', year: '', decade: '', minRating: 1, maxRating: 5, genre: '', pick: '', players: '', time: '', weight: '', owned: false };
 
 // Which decade a book was published in, as the decade filter and the decades chart name it:
 // 1994 -> "1990"; anything before 1900 is one group, "old" (only a few books, centuries apart).
@@ -171,6 +224,15 @@ export function filterBooks<T extends Sortable>(books: T[], filters: Filters): T
 		if (filters.decade && decadeOf(book.published) !== filters.decade) return false;
 		if (filters.genre && !book.genres?.includes(filters.genre)) return false;
 		if (filters.pick === 'favorites' && !book.favorite) return false;
+		if (filters.players) {
+			const n = parseInt(filters.players);
+			const most = book.maxPlayers ?? book.minPlayers;
+			if (!book.minPlayers || !most) return false;
+			if (filters.players.endsWith('+') ? most < n : n < book.minPlayers || n > most) return false;
+		}
+		if (filters.time && timeGroup(book.time) !== filters.time) return false;
+		if (filters.weight && weightGroup(book.weight) !== filters.weight) return false;
+		if (filters.owned && !book.owned) return false;
 		// Rounded, like the Ratings card at the top of the page (a 4.5 counts as 5★), so their counts agree.
 		// Unrated books only show while the range is the full 1★–5★.
 		if (ratingFiltered(filters)) {
@@ -215,6 +277,20 @@ export function groupOf(item: Sortable, mode: SortMode): string {
 			if (pages < 600) return '400–600 pages';
 			return '600+ pages';
 		}
+		case 'plays': {
+			const plays = item.plays ?? 0;
+			if (!plays) return 'Not played yet';
+			if (plays === 1) return 'Played once';
+			if (plays < 5) return 'Played 2–4 times';
+			if (plays < 10) return 'Played 5–9 times';
+			return 'Played 10+ times';
+		}
+		case 'weight':
+			return WEIGHT_GROUPS.find((g) => g.key === weightGroup(item.weight))?.label ?? 'Unknown weight';
+		case 'playtime':
+			return TIME_GROUPS.find((g) => g.key === timeGroup(item.time))?.label ?? 'Unknown length';
+		case 'played':
+			return item.finished?.slice(0, 4) ?? 'Not played yet';
 		case 'read':
 		case 'watched':
 			return item.finished?.slice(0, 4) ?? 'No date';

@@ -1,4 +1,4 @@
-// The controls every shelves page shares (Books, Movies): Hide stats, Cool | Simple, Sort by, the filters,
+// The controls every shelves page shares (Books, Movies, Games): Hide stats, Cool | Simple, Sort by, the filters,
 // the count, the chart columns and stat links that filter, and keeping all of it in the address.
 // The page gives it its items and its 3D scene (anything with arrange() and setPaused()); the markup comes
 // from src/components/ShelfControls.astro plus the page's own stats, and the ids below are shared by both.
@@ -64,10 +64,15 @@ export function initShelfControls<T extends Item>(
 	const defaultSort = sortSelect.options[0].value as SortMode; // Random
 	const searchInput = document.getElementById('filter-search') as HTMLInputElement;
 	const searchClear = document.getElementById('search-clear')!;
-	const yearSelect = document.getElementById('filter-year') as HTMLSelectElement;
+	const yearSelect = document.getElementById('filter-year') as HTMLSelectElement | null; // (not on Games until plays are logged)
 	const decadeSelect = document.getElementById('filter-decade') as HTMLSelectElement;
 	const genreSelect = document.getElementById('filter-genre') as HTMLSelectElement | null; // (Movies only)
 	const pickBox = document.getElementById('filter-pick') as HTMLInputElement | null; // the Favorites checkbox (Movies only)
+	// (Games only:)
+	const playersSelect = document.getElementById('filter-players') as HTMLSelectElement | null;
+	const timeSelect = document.getElementById('filter-time') as HTMLSelectElement | null;
+	const weightSelect = document.getElementById('filter-weight') as HTMLSelectElement | null;
+	const ownedBox = document.getElementById('filter-owned') as HTMLInputElement | null;
 	const charts = [...document.querySelectorAll<HTMLElement>('.chart')];
 	const ratingMin = document.getElementById('rating-min') as HTMLInputElement;
 	const ratingMax = document.getElementById('rating-max') as HTMLInputElement;
@@ -84,12 +89,16 @@ export function initShelfControls<T extends Item>(
 		const mode = sortSelect.value as SortMode;
 		const filters: Filters = {
 			search: searchInput.value,
-			year: yearSelect.value,
+			year: yearSelect?.value ?? '',
 			decade: decadeSelect.value,
 			minRating: Number(ratingMin.value),
 			maxRating: Number(ratingMax.value),
 			genre: genreSelect?.value ?? '',
 			pick: pickBox?.checked ? 'favorites' : '',
+			players: playersSelect?.value ?? '',
+			time: timeSelect?.value ?? '',
+			weight: weightSelect?.value ?? '',
+			owned: ownedBox?.checked ?? false,
 		};
 		const order = sortBooks(filterBooks(items, filters), mode);
 
@@ -112,7 +121,18 @@ export function initShelfControls<T extends Item>(
 			listElement.append(listItems.get(item.id)!); // append() moves an existing element
 		}
 
-		const filtering = Boolean(filters.search.trim() || filters.year || filters.decade || filters.genre || filters.pick || ratingFiltered(filters));
+		const filtering = Boolean(
+			filters.search.trim() ||
+				filters.year ||
+				filters.decade ||
+				filters.genre ||
+				filters.pick ||
+				filters.players ||
+				filters.time ||
+				filters.weight ||
+				filters.owned ||
+				ratingFiltered(filters),
+		);
 
 		// The charts: mark the column of the active year / decade (the others fade). Clicking it again
 		// turns the filter off: its link goes to the page with no filters while it's selected.
@@ -146,6 +166,10 @@ export function initShelfControls<T extends Item>(
 		param('decade', filters.decade);
 		param('genre', filters.genre ?? '');
 		param('only', filters.pick ?? '');
+		param('players', filters.players ?? '');
+		param('time', filters.time ?? '');
+		param('weight', filters.weight ?? '');
+		param('owned', filters.owned ? 'yes' : '');
 		// "rating=3-5", or "rating=4" when both ends are the same.
 		param(
 			'rating',
@@ -160,7 +184,8 @@ export function initShelfControls<T extends Item>(
 		shelf.arrange(order, animate, mode);
 	}
 
-	for (const select of [sortSelect, yearSelect, decadeSelect, ...(genreSelect ? [genreSelect] : []), ...(pickBox ? [pickBox] : [])]) {
+	const menus = [sortSelect, yearSelect, decadeSelect, genreSelect, pickBox, playersSelect, timeSelect, weightSelect, ownedBox];
+	for (const select of menus.filter((menu) => menu !== null)) {
 		select.addEventListener('change', () => {
 			if (select === sortSelect && sortSelect.value === 'random') reshuffle(); // picking Random = a new shuffle
 			update(true);
@@ -202,9 +227,10 @@ export function initShelfControls<T extends Item>(
 		update(true);
 	});
 	clearButton.addEventListener('click', () => {
-		searchInput.value = yearSelect.value = decadeSelect.value = '';
-		if (genreSelect) genreSelect.value = '';
+		searchInput.value = decadeSelect.value = '';
+		for (const menu of [yearSelect, genreSelect, playersSelect, timeSelect, weightSelect]) if (menu) menu.value = '';
 		if (pickBox) pickBox.checked = false;
+		if (ownedBox) ownedBox.checked = false;
 		ratingMin.value = '1';
 		ratingMax.value = '5';
 		showRatingRange();
@@ -216,10 +242,15 @@ export function initShelfControls<T extends Item>(
 	// A value a menu doesn't offer leaves it blank, so those fall back to the default too.
 	function setFilters(params: URLSearchParams) {
 		searchInput.value = params.get('q') ?? '';
-		yearSelect.value = params.get('year') ?? '';
+		if (yearSelect) yearSelect.value = params.get('year') ?? '';
 		decadeSelect.value = params.get('decade') ?? '';
 		if (genreSelect) genreSelect.value = params.get('genre') ?? '';
 		if (pickBox) pickBox.checked = params.get('only') === 'favorites';
+		// (In an address a "+" means a space, so "?players=8+" typed by hand arrives as "8 ": read it as "8+".)
+		if (playersSelect) playersSelect.value = (params.get('players') ?? '').replace(/ $/, '+');
+		if (timeSelect) timeSelect.value = params.get('time') ?? '';
+		if (weightSelect) weightSelect.value = params.get('weight') ?? '';
+		if (ownedBox) ownedBox.checked = params.get('owned') === 'yes';
 		// "rating=3-5" or "rating=4" (range inputs clamp anything outside 1–5 by themselves).
 		const [low, high = low] = (params.get('rating') ?? '1-5').split('-');
 		ratingMin.value = low;
