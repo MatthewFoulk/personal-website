@@ -886,7 +886,8 @@ export function createBookshelf(
 			buildPlates(placed, mode, true);
 			return Promise.resolve();
 		}
-		// The old plates come off as the books start moving; the new ones go up once they've settled.
+		// The old plates come off as the books start moving; the new ones go up (in a wave down the shelves)
+		// while the books are still on their way, so each shelf is named before its books land.
 		for (const plate of plates.children) gsap.to(plate.scale, { x: 0.01, y: 0.01, duration: 0.2 });
 
 		shuffling = true;
@@ -954,11 +955,12 @@ export function createBookshelf(
 				.to(mesh.rotation, { z: pose.lean, duration: IN, ease: 'power2.out' }, start + OUT + travel);
 		});
 
+		timeline.call(() => buildPlates(placed, mode, true), [], Math.max(0.25, after));
+
 		shuffle = timeline;
 		return new Promise((resolve) => {
 			timeline.eventCallback('onComplete', () => {
 				rebuildCase();
-				buildPlates(placed, mode, true);
 				for (const mesh of bookMeshes) mesh.userData.targetZ = mesh.userData.restZ;
 				shuffling = false;
 				shuffle = null;
